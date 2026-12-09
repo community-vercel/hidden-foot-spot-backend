@@ -1,0 +1,82 @@
+'use strict';
+
+const authService = require('../services/authService');
+const userModel = require('../models/userModel');
+const asyncHandler = require('../utils/asyncHandler');
+const { success, created } = require('../utils/response');
+const ApiError = require('../utils/ApiError');
+
+const register = asyncHandler(async (req, res) => {
+  const result = await authService.register(req.body, {
+    userAgent: req.headers['user-agent'] || null,
+    ipAddress: req.ip,
+  });
+  return created(res, result, 'Account created successfully');
+});
+
+const login = asyncHandler(async (req, res) => {
+  const result = await authService.login(req.body, {
+    userAgent: req.headers['user-agent'] || null,
+    ipAddress: req.ip,
+  });
+  return success(res, result, 'Signed in successfully');
+});
+
+const refresh = asyncHandler(async (req, res) => {
+  const result = await authService.refresh(req.body.refreshToken, {
+    userAgent: req.headers['user-agent'] || null,
+    ipAddress: req.ip,
+  });
+  return success(res, result, 'Session refreshed');
+});
+
+const logout = asyncHandler(async (req, res) => {
+  const userId = req.user ? req.user.id : null;
+  await authService.logout(req.body?.refreshToken, userId);
+  return success(res, null, 'Signed out successfully');
+});
+
+const me = asyncHandler(async (req, res) => {
+  const [preferences, cuisines] = await Promise.all([
+    userModel.getCuisinePreferences(req.user.id),
+    require('../models/cuisineModel').findByIds(
+      await userModel.getCuisinePreferences(req.user.id),
+    ),
+  ]);
+  return success(res, { user: req.user, cuisine_preferences: preferences, cuisines });
+});
+
+const updateMe = asyncHandler(async (req, res) => {
+  const allowed = {
+    full_name: req.body.fullName,
+    phone: req.body.phone,
+    avatar_url: req.body.avatarUrl,
+    preferred_language: req.body.preferredLanguage,
+  };
+  const user = await userModel.updateProfile(req.user.id, allowed);
+  return success(res, { user }, 'Profile updated successfully');
+});
+
+const changePassword = asyncHandler(async (req, res) => {
+  await authService.changePassword(req.user.id, req.body);
+  return success(
+    res,
+    null,
+    'Password changed successfully. Please sign in again on all devices.',
+  );
+});
+
+const deleteMe = asyncHandler(async (req, res) => {
+  const restaurantModel = require('../models/restaurantModel');
+  const owned = await restaurantModel.findByOwnerId(req.user.id);
+  if (owned.length > 0) {
+    throw ApiError.conflict(
+      'Transfer or remove your restaurant listings before deleting your account',
+    );
+  }
+  await authService.logout(null, req.user.id);
+  await userModel.remove(req.user.id);
+  return success(res, null, 'Account deleted successfully');
+});
+
+module.exports = { register, login, refresh, logout, me, updateMe, changePassword, deleteMe };
