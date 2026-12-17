@@ -86,6 +86,10 @@ Copy `.env.example` to `.env`. Key values:
 | `GOOGLE_MAPS_API_KEY` | for Google sync | Places API (New) key; enables rating/review sync |
 | `CORS_ORIGINS` | recommended | Comma-separated front-end origins |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | for seed | Initial administrator credentials |
+| `ONBOARDING_ACCESS_CODE` | for `/onboarding` | Shared access code for the public onboarding form. Required in production |
+| `ONBOARDING_FORM_URL` | for `/onboarding` | Public page URL used in the resume-link email |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | for resume email | SMTP account used to send the onboarding resume link. Without it, development prints the email to the server log |
+| `EMAIL_FROM` | for resume email | Sender name and address |
 
 ## 4. Authentication & roles
 
@@ -126,14 +130,25 @@ localization falls back to English for any missing translation.
 
 ## 6. Core business rules implemented
 
-- **Restaurant lifecycle:** `pending → approved/rejected/suspended`. Owners
-  cannot submit for review until the profile is 100% complete
+- **Restaurant lifecycle:** `draft → pending → approved/rejected/suspended`.
+  New owner profiles start as `draft` and become `pending` only after
+  submission. Owners cannot submit for review until the profile is 100% complete
   (name, description ≥30 chars, ≥1 cuisine, country of origin, address, city,
   country, Google Maps link, contact, cover image, ≥3 gallery photos, opening
   hours, ≥1 menu item). Admins cannot approve incomplete profiles either.
 - **Table reservations:** capacity-checked in a transaction with an advisory
-  lock (no double-booking past `max_guests_per_slot`), respecting opening
-  hours, slot size, minimum notice, advance window and max party size.
+  lock (no double-booking past `max_guests_per_slot` or `max_tables_per_slot`),
+  respecting opening hours, slot size, minimum notice cut-off, advance window
+  and max party size. Pending bookings consume capacity unless
+  `pending_blocks_capacity` is disabled. Customers pay directly at the
+  restaurant (pay-on-site); menu and tasting-menu prices are in VND.
+- **Onboarding form:** public form behind a shared access code. Saves create
+  a draft in `onboarding_submissions` and email a private resume link so the
+  restaurant can return and continue editing later.
+- **Guest photos:** guest submissions start as `pending` and are hidden from
+  public pages until an admin approves them.
+- **Tasting menus, X-Factors, social proof & dietary tags:** see
+  [`docs/FUNCTIONAL_REQUIREMENTS.md`](docs/FUNCTIONAL_REQUIREMENTS.md).
 - **Event tickets:** inventory is locked with `SELECT … FOR UPDATE`; sold
   counters can never go negative or oversell; cancelling a booking restores
   inventory.

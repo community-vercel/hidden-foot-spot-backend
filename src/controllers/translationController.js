@@ -18,12 +18,16 @@ const { TRANSLATABLE_FIELDS } = require('../config/constants');
 const LOCALES_DIR = path.join(__dirname, '..', 'locales');
 const localeCache = new Map();
 
+// Reload a locale file whenever its mtime changes, so keys added to
+// src/locales/*.json are served immediately without restarting the server.
 const readLocaleFile = (locale) => {
-  if (localeCache.has(locale)) return localeCache.get(locale);
   const file = path.join(LOCALES_DIR, `${locale}.json`);
   if (!fs.existsSync(file)) return null;
+  const { mtimeMs } = fs.statSync(file);
+  const hit = localeCache.get(locale);
+  if (hit && hit.mtimeMs === mtimeMs) return hit.messages;
   const messages = JSON.parse(fs.readFileSync(file, 'utf8'));
-  localeCache.set(locale, messages);
+  localeCache.set(locale, { mtimeMs, messages });
   return messages;
 };
 
@@ -39,7 +43,7 @@ const getUiMessages = asyncHandler(async (req, res) => {
 
   const fallback = readLocaleFile(env.defaultLanguage) || {};
   const messages = readLocaleFile(locale) || {};
-  res.set('Cache-Control', 'public, max-age=3600');
+  res.set('Cache-Control', 'no-store');
   return success(res, {
     locale,
     direction: ['ar', 'he', 'fa', 'ur'].includes(locale) ? 'rtl' : 'ltr',

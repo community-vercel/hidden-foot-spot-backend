@@ -10,6 +10,7 @@ const reservationRoutes = require('./reservationRoutes');
 const ownerRoutes = require('./ownerRoutes');
 const adminRoutes = require('./adminRoutes');
 const publicRoutes = require('./publicRoutes');
+const onboardingRoutes = require('./onboardingRoutes');
 
 const router = express.Router();
 
@@ -21,6 +22,7 @@ router.use('/event-bookings', bookingRoutes);
 router.use('/reservations', reservationRoutes);
 router.use('/owner', ownerRoutes);
 router.use('/admin', adminRoutes);
+router.use('/onboarding', onboardingRoutes);
 router.use('/', publicRoutes);
 
 module.exports = router;

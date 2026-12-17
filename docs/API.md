@@ -44,13 +44,15 @@ to any public endpoint to localize content fields.
 |---------------|------|-------------|
 | `GET /health` · `GET /` (health) | pub | Service health |
 | `GET /content/home?lang=` | pub | Homepage: content blocks, featured restaurants, upcoming events, cuisines |
+| `GET /x-factors` | pub | X-Factor category catalogue (17 `{ code, label }` items) |
 | `GET /restaurants` | pub | Search/filter (`search`, `cuisine`, `dish`, `country`, `city`, `priceRange`, `featured`, `minRating`, `lat/lng/radiusKm`, `sort`, pagination) |
 | `GET /restaurants/featured` | pub | Featured restaurants |
 | `GET /restaurants/dishes/search?q=` | pub | Dish search across restaurants |
 | `GET /restaurants/:identifier/menu` | pub | Full menu (localized) |
 | `GET /restaurants/:identifier/availability?date=YYYY-MM-DD` | pub | Bookable slots + occupancy |
 | `GET /restaurants/:identifier/google-reviews` | pub | Google rating/reviews via Places API (requires `GOOGLE_MAPS_API_KEY`, else 503) |
-| `GET /restaurants/:identifier` | pub | Restaurant landing page (photos, hours, settings, menu, upcoming events) |
+| `GET /restaurants/:identifier` | pub | Restaurant landing page (approved photos, hours, settings, menu with dietary tags, tasting menus, upcoming events, social proof, X-Factors, creator info, contact channels, `payment_mode: pay_on_site`) |
+| `POST /restaurants/:identifier/guest-photos` | customer | Submit a guest photo (`url`, `caption?`) → stored as `pending` until admin approval |
 | `GET /events` | pub | Published event listing (filters, pagination, `?lang=`) |
 | `GET /events/:identifier` | pub | Event detail incl. ticket types & remaining inventory |
 | `POST /reports` | auth | Report a restaurant/event (`entityType`, `entityId`, `reason`) |
@@ -76,24 +78,26 @@ to any public endpoint to localize content fields.
 | Method & path | Description |
 |---------------|-------------|
 | `GET /owner/restaurants` | My restaurants |
-| `POST /owner/restaurants` | Create profile (starts `pending`) |
+| `POST /owner/restaurants` | Create profile (starts `draft`; visible only to owner/admin) |
 | `GET /owner/restaurants/:id` | Detail + profile-completion checklist |
-| `PATCH /owner/restaurants/:id` | Update profile fields |
-| `POST /owner/restaurants/:id/submit` | Submit for review (requires 100% complete profile) |
+| `PATCH /owner/restaurants/:id` | Update profile fields (social links, viral/influencer URLs, best photo spot, signature dish, creator table, X-Factors, WhatsApp, Zalo, contact fields) |
+| `POST /owner/restaurants/:id/submit` | Submit for review → `draft` to `pending` (requires 100% complete profile) |
 | `PUT /owner/restaurants/:id/cuisines` | Set cuisine tags |
 | `GET/PUT /owner/restaurants/:id/hours` | Opening hours |
-| `GET/PUT /owner/restaurants/:id/reservation-settings` | Slot capacity, notice, party size, auto-confirm |
+| `GET/PUT /owner/restaurants/:id/reservation-settings` | Slot capacity (`maxGuestsPerSlot`, `maxTablesPerSlot`, `capacityBasis`, `pendingBlocksCapacity`), notice/cut-off, party size, auto-confirm |
 | `GET /owner/restaurants/:id/availability?date=` | Owner view of slots |
 | `GET /owner/restaurants/:id/dashboard` | Stats: completion, menu counts, reservations, ticket bookings, upcoming |
 | `GET /owner/restaurants/:id/preview` | Public preview of own (even unpublished) page |
-| `GET/POST /owner/restaurants/:id/photos` | Gallery (`category`: cover/gallery/interior/dish/…) |
+| `GET/POST /owner/restaurants/:id/photos` | Gallery (`category`: cover, atmosphere, dishes, tasting_dishes, interior, menu_photos, x_factor, guest; legacy gallery/food/event). Owner uploads are approved immediately |
 | `PATCH /owner/restaurants/:id/photos/reorder` | Reorder gallery |
 | `PATCH/DELETE /owner/restaurants/:id/photos/:photoId` | Edit/remove photo |
 | `GET /owner/restaurants/:id/menu` | Own menu incl. unavailable items |
 | `POST /owner/restaurants/:id/menu/categories` | Create category |
 | `PATCH/DELETE /owner/menu/categories/:categoryId` | Edit/remove category |
-| `POST /owner/restaurants/:id/menu/items` | Create dish |
-| `PATCH/DELETE /owner/menu/items/:itemId` | Edit/remove dish |
+| `POST /owner/restaurants/:id/menu/items` | Create dish (default currency VND; `isSignature`, `isVegetarian`, `isVegan`, `isGlutenFree`, `isNutFree`, `dietaryNotes`) |
+| `PATCH/DELETE /owner/menu/items/:itemId` | Edit/remove dish (same dietary/signature fields) |
+| `GET/POST /owner/restaurants/:id/tasting-menus` | List/create tasting or fixed menus with `priceVnd`, welcome drink, availability, dietary notes and `courses` |
+| `GET/PATCH/DELETE /owner/tasting-menus/:menuId` | Read/update (replaces courses when sent)/delete a tasting menu |
 | `GET /owner/restaurants/:restaurantId/reservations` | Incoming reservations (filterable) |
 | `PATCH /owner/reservations/:id` | Confirm / decline / complete a reservation |
 | `GET /owner/restaurants/:restaurantId/events` | My events |
@@ -124,6 +128,8 @@ to any public endpoint to localize content fields.
 | `PATCH /admin/restaurants/:id` | Full-field moderation edit |
 | `DELETE /admin/restaurants/:id` | Delete restaurant |
 | `POST /admin/restaurants/:id/sync-google` | Refresh Google rating/reviews (503 without key) |
+| `GET /admin/photos?status=&source=` | Guest/owner photo moderation queue |
+| `PATCH /admin/photos/:photoId/moderate` | Body `{ status: 'approved' \| 'rejected', note? }`; publishes or hides a guest photo and logs audit |
 | `GET/POST /admin/cuisines` · `PATCH/DELETE /admin/cuisines/:id` | Cuisine catalogue CRUD |
 | `GET /admin/reservations` · `PATCH /admin/reservations/:id` | Oversight of all table reservations |
 | `GET /admin/events` · `GET /admin/events/:id` | All events |
@@ -139,11 +145,33 @@ to any public endpoint to localize content fields.
 | `PUT /admin/translations/manual` | Save a human translation override |
 | `DELETE /admin/translations/:id` | Remove a cached translation |
 
+## Public onboarding form
+
+The onboarding form is protected by a shared access code. The resume link is a
+personal token sent by email; anyone with a valid token can reopen and edit
+that saved form without the access code.
+
+| Method & path | Auth | Description |
+|---------------|------|-------------|
+| `POST /onboarding/verify-code` | pub | Body `{ code }`. Checks `ONBOARDING_ACCESS_CODE` and returns `{ accessToken, expiresIn }` (JWT type `onboarding_access`) |
+| `POST /onboarding/drafts` | onboarding access | Body `{ email, data }`. Creates a saved draft, returns `resumeToken`, `resumeUrl`, `emailSent`, and `previewUrl` only in local dev when SMTP is missing. Sends the resume-link email |
+| `GET /onboarding/drafts/:token` | resume token | Returns `{ email, data, status, updated_at }` for the saved draft |
+| `PATCH /onboarding/drafts/:token` | resume token | Body `{ email?, data? }`. Updates the saved draft |
+| `POST /onboarding/drafts/:token/send-link` | resume token | Sends the resume-link email again |
+
+Configuration: `ONBOARDING_ACCESS_CODE`, `ONBOARDING_FORM_URL`,
+`ONBOARDING_SESSION_EXPIRES_IN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
+`SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`.
+
 ## Notes
 
 - **Errors:** `{ success: false, message, errors? }` — validation details are
   returned as `errors: [{ field, message }]`.
 - **Pagination:** `?page=&limit=` (max 100) → `meta.pagination` with `total`,
   `totalPages`, `hasNextPage`, `hasPreviousPage`.
-- **Unpublished content** is visible only to its owner and admins.
+- **Unpublished content** is visible only to its owner and admins. Restaurant lifecycle is `draft → pending → approved/rejected/suspended`.
+- **Pay-on-site:** Da Nang pilot has no prepaid reservation or in-app payment endpoints. Menu and tasting-menu prices are in VND.
+- **Reservation capacity:** pending and confirmed bookings consume capacity when `pending_blocks_capacity` is true (default); otherwise only confirmed bookings do. Both seats and tables limits are enforced.
 - **Booking codes:** reservations `HFS-R-xxxxxx`, ticket bookings `HFS-E-xxxxxx`.
+
+See [`FUNCTIONAL_REQUIREMENTS.md`](FUNCTIONAL_REQUIREMENTS.md) for FR IDs, data relationships, validation, user journeys, test scenarios, acceptance criteria and launch phases.

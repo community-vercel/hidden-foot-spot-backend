@@ -13,7 +13,13 @@ const asyncHandler = require('../utils/asyncHandler');
 const { success, paginated, created } = require('../utils/response');
 const { getPagination, buildPagination } = require('../utils/pagination');
 const ApiError = require('../utils/ApiError');
-const { ROLES, RESTAURANT_STATUS } = require('../config/constants');
+const {
+  ROLES,
+  RESTAURANT_STATUS,
+  X_FACTOR_CATEGORIES,
+  PHOTO_SOURCES,
+  PHOTO_MODERATION_STATUS,
+} = require('../config/constants');
 
 const langOf = (req) => req.query.lang || env.defaultLanguage;
 
@@ -174,6 +180,33 @@ const home = asyncHandler(async (req, res) => {
   });
 });
 
+const submitGuestPhoto = asyncHandler(async (req, res) => {
+  const restaurant = await restaurantModel.findByIdentifier(req.params.identifier);
+  if (!restaurant || restaurant.status !== RESTAURANT_STATUS.APPROVED) {
+    throw ApiError.notFound('Restaurant not found');
+  }
+
+  const photo = await restaurantModel.addPhoto({
+    restaurantId: restaurant.id,
+    url: req.body.url,
+    caption: req.body.caption || null,
+    category: 'guest',
+    source: PHOTO_SOURCES.GUEST,
+    moderationStatus: PHOTO_MODERATION_STATUS.PENDING,
+    submittedBy: req.user.id,
+  });
+
+  return created(
+    res,
+    photo,
+    'Guest photo submitted. It will be visible after an administrator approves it.',
+  );
+});
+
+const listXFactors = asyncHandler(async (req, res) => {
+  return success(res, X_FACTOR_CATEGORIES);
+});
+
 const createReport = asyncHandler(async (req, res) => {
   const report = await contentModel.createReport({
     reportedBy: req.user.id,
@@ -194,5 +227,7 @@ module.exports = {
   googleReviews,
   searchDishes,
   home,
+  submitGuestPhoto,
+  listXFactors,
   createReport,
 };

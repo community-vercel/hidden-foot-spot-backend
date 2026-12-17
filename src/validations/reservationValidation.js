@@ -8,6 +8,7 @@ const create = [
   dateField('reservationDate'),
   timeField('reservationTime'),
   body('partySize').isInt({ min: 1, max: 50 }).withMessage('partySize must be 1-50').toInt(),
+  body('tablesCount').optional().isInt({ min: 1, max: 50 }).withMessage('tablesCount must be 1-50').toInt(),
   body('specialRequest').optional({ values: 'falsy' }).isLength({ max: 1000 }),
 ];
 
@@ -20,6 +21,7 @@ const updateByOwner = [
   body('reservationDate').optional({ values: 'falsy' }).isString().matches(/^\d{4}-\d{2}-\d{2}$/),
   body('reservationTime').optional({ values: 'falsy' }).isString().matches(/^([01]\d|2[0-3]):[0-5]\d$/),
   body('partySize').optional().isInt({ min: 1, max: 50 }).toInt(),
+  body('tablesCount').optional().isInt({ min: 1, max: 50 }).toInt(),
 ];
 
 const listMine = [

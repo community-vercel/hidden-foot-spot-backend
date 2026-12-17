@@ -43,7 +43,7 @@ const listRestaurants = asyncHandler(async (req, res) => {
 });
 
 const getRestaurant = asyncHandler(async (req, res) => {
-  const detail = await restaurantModel.getDetail(req.params.id);
+  const detail = await restaurantModel.getDetail(req.params.id, { includeAllPhotos: true });
   if (!detail) throw ApiError.notFound('Restaurant not found');
 
   const [owner, completion] = await Promise.all([
@@ -110,6 +110,14 @@ const updateRestaurant = asyncHandler(async (req, res) => {
   const restaurant = await restaurantModel.findById(req.params.id);
   if (!restaurant) throw ApiError.notFound('Restaurant not found');
 
+  if (req.body.signatureDishId) {
+    const id = req.body.signatureDishId;
+    const dish = await require('../models/menuModel').findItem(id);
+    if (!dish || dish.restaurant_id !== restaurant.id) {
+      throw ApiError.badRequest('Signature photo dish must be a menu item of this restaurant');
+    }
+  }
+
   const updated = await restaurantModel.update(restaurant.id, {
     name: req.body.name,
     description: req.body.description,
@@ -132,6 +140,27 @@ const updateRestaurant = asyncHandler(async (req, res) => {
     is_featured: req.body.isFeatured,
     status: req.body.status,
     rejection_reason: req.body.rejectionReason,
+    social_facebook_url: req.body.socialFacebookUrl,
+    social_instagram_url: req.body.socialInstagramUrl,
+    social_tiktok_url: req.body.socialTikTokUrl,
+    viral_video_urls:
+      req.body.viralVideoUrls === undefined
+        ? undefined
+        : JSON.stringify(Array.isArray(req.body.viralVideoUrls) ? req.body.viralVideoUrls : []),
+    influencer_review_urls:
+      req.body.influencerReviewUrls === undefined
+        ? undefined
+        : JSON.stringify(
+            Array.isArray(req.body.influencerReviewUrls) ? req.body.influencerReviewUrls : [],
+          ),
+    best_photo_spot: req.body.bestPhotoSpot,
+    signature_dish_id:
+      req.body.signatureDishId === undefined ? undefined : req.body.signatureDishId || null,
+    creator_table_available: req.body.creatorTableAvailable,
+    creator_table_conditions: req.body.creatorTableConditions,
+    x_factors: req.body.xFactors,
+    whatsapp_number: req.body.whatsappNumber,
+    zalo_number: req.body.zaloNumber,
   });
 
   await contentModel.logAdminAction({
@@ -176,6 +205,45 @@ const syncGoogle = asyncHandler(async (req, res) => {
   });
 
   return success(res, place, 'Google rating and reviews synced');
+});
+
+// ---------------------------------------------------------------------------
+// Guest photo moderation
+// ---------------------------------------------------------------------------
+const listPhotos = asyncHandler(async (req, res) => {
+  const { page, limit, offset } = getPagination(req.query);
+  const { photos, total } = await restaurantModel.listPhotosForModeration({
+    status: req.query.status || 'pending',
+    source: req.query.source || null,
+    limit,
+    offset,
+  });
+  return paginated(res, photos, buildPagination({ page, limit, total }));
+});
+
+const moderatePhoto = asyncHandler(async (req, res) => {
+  const photo = await restaurantModel.findPhoto(req.params.photoId);
+  if (!photo) throw ApiError.notFound('Photo not found');
+
+  const updated = await restaurantModel.moderatePhoto(photo.id, {
+    status: req.body.status,
+    note: req.body.note || null,
+    reviewedBy: req.user.id,
+  });
+
+  await contentModel.logAdminAction({
+    actorId: req.user.id,
+    action: `photo.${req.body.status}`,
+    entityType: 'restaurant_photo',
+    entityId: photo.id,
+    metadata: { restaurantId: photo.restaurant_id, note: req.body.note || null },
+  });
+
+  return success(
+    res,
+    updated,
+    req.body.status === 'approved' ? 'Photo approved and published' : 'Photo rejected',
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -332,6 +400,8 @@ module.exports = {
   updateRestaurant,
   deleteRestaurant,
   syncGoogle,
+  listPhotos,
+  moderatePhoto,
   listContent,
   upsertContent,
   updateContent,

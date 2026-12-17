@@ -59,8 +59,9 @@ const createItem = async (data) => {
   const { rows } = await query(
     `INSERT INTO menu_items (
        restaurant_id, category_id, name, description, price, currency,
-       image_url, is_available, is_featured, sort_order
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       image_url, is_available, is_featured, is_signature, sort_order,
+       is_vegetarian, is_vegan, is_gluten_free, is_nut_free, dietary_notes
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      RETURNING *`,
     [
       data.restaurantId,
@@ -68,11 +69,17 @@ const createItem = async (data) => {
       data.name,
       data.description || null,
       data.price,
-      data.currency || 'USD',
+      data.currency || 'VND',
       data.imageUrl || null,
       data.isAvailable ?? true,
       data.isFeatured ?? false,
+      data.isSignature ?? false,
       data.sortOrder ?? 0,
+      data.isVegetarian ?? false,
+      data.isVegan ?? false,
+      data.isGlutenFree ?? false,
+      data.isNutFree ?? false,
+      data.dietaryNotes || null,
     ],
   );
   return rows[0];
@@ -88,7 +95,13 @@ const updateItem = async (id, data) => {
     'image_url',
     'is_available',
     'is_featured',
+    'is_signature',
     'sort_order',
+    'is_vegetarian',
+    'is_vegan',
+    'is_gluten_free',
+    'is_nut_free',
+    'dietary_notes',
   ]);
   if (!updateQuery) return findItem(id);
   const { rows } = await query(updateQuery.text, updateQuery.values);

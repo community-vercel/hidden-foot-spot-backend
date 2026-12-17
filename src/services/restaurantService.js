@@ -32,7 +32,7 @@ const getOwnedRestaurant = async (userId, restaurantId = null) => {
 const getProfileCompletion = async (restaurant) => {
   const [cuisines, photos, hours, menuCounts] = await Promise.all([
     restaurantModel.getCuisines(restaurant.id),
-    restaurantModel.getPhotos(restaurant.id),
+    restaurantModel.getPhotos(restaurant.id, { approvedOnly: true }),
     restaurantModel.getOpeningHours(restaurant.id),
     restaurantModel.getMenu(restaurant.id, { includeUnavailable: true }),
   ]);
@@ -47,7 +47,12 @@ const getProfileCompletion = async (restaurant) => {
     { key: 'city', complete: Boolean(restaurant.city) },
     { key: 'country', complete: Boolean(restaurant.country) },
     { key: 'google_maps_url', complete: Boolean(restaurant.google_maps_url) },
-    { key: 'contact', complete: Boolean(restaurant.phone || restaurant.email) },
+    {
+      key: 'contact',
+      complete: Boolean(
+        restaurant.phone || restaurant.email || restaurant.whatsapp_number || restaurant.zalo_number,
+      ),
+    },
     { key: 'cover_image', complete: Boolean(restaurant.cover_image_url) },
     { key: 'gallery', complete: photos.length >= 3 },
     { key: 'opening_hours', complete: hours.length > 0 },
@@ -82,11 +87,14 @@ const ensureProfileComplete = async (restaurant) => {
  * Date/time values are treated as the restaurant's local wall-clock time.
  */
 const getAvailability = async (restaurant, date) => {
-  const [settings, openingHours, occupancy] = await Promise.all([
-    restaurantModel.getReservationSettings(restaurant.id),
+  const initialSettings = await restaurantModel.getReservationSettings(restaurant.id);
+  const [openingHours, occupancy] = await Promise.all([
     restaurantModel.getOpeningHours(restaurant.id),
-    reservationModel.getSlotOccupancy(restaurant.id, date),
+    reservationModel.getSlotOccupancy(restaurant.id, date, {
+      pendingBlocksCapacity: initialSettings.pending_blocks_capacity !== false,
+    }),
   ]);
+  const settings = initialSettings;
 
   const day = dayOfWeek(date);
   const dayHours = openingHours.find((row) => Number(row.day_of_week) === day);
@@ -109,11 +117,17 @@ const getAvailability = async (restaurant, date) => {
   }
 
   const occupancyMap = occupancy.reduce((acc, row) => {
-    acc[row.time] = row.booked;
+    acc[row.time] = {
+      seats: Number(row.booked_seats ?? row.booked ?? 0),
+      tables: Number(row.booked_tables ?? 0),
+    };
     return acc;
   }, {});
 
   const maxGuests = settings.max_guests_per_slot;
+  const maxTables = settings.max_tables_per_slot ?? 10;
+  const capacityBasis = settings.capacity_basis || 'seats';
+  const pendingBlocksCapacity = settings.pending_blocks_capacity !== false;
   const minNoticeHours = settings.min_notice_hours;
   const advanceDays = settings.advance_booking_days;
   const now = new Date();
@@ -128,19 +142,26 @@ const getAvailability = async (restaurant, date) => {
   });
 
   const slots = times.map((time) => {
-    const booked = occupancyMap[time] || 0;
-    const remaining = Math.max(maxGuests - booked, 0);
+    const used = occupancyMap[time] || { seats: 0, tables: 0 };
+    const remainingSeats = Math.max(maxGuests - used.seats, 0);
+    const remainingTables = Math.max(maxTables - used.tables, 0);
+    const remaining = capacityBasis === 'tables' ? remainingTables : remainingSeats;
     const noticeOk = hoursUntil(date, time) >= minNoticeHours;
+    const hasRoom = remainingSeats > 0 && remainingTables > 0;
     return {
       time,
-      booked,
+      booked: capacityBasis === 'tables' ? used.tables : used.seats,
+      booked_seats: used.seats,
+      booked_tables: used.tables,
       remaining,
-      is_available: remaining > 0 && noticeOk && withinAdvanceWindow,
+      remaining_seats: remainingSeats,
+      remaining_tables: remainingTables,
+      is_available: hasRoom && noticeOk && withinAdvanceWindow,
       reason: !noticeOk
-        ? 'Too close to the reservation time'
+        ? `Reservations require at least ${minNoticeHours} hour(s) notice`
         : !withinAdvanceWindow
           ? 'Outside the booking window'
-          : remaining === 0
+          : !hasRoom
             ? 'Fully booked'
             : null,
     };
@@ -156,6 +177,9 @@ const getAvailability = async (restaurant, date) => {
     settings: {
       ...settings,
       max_party_size: settings.max_party_size,
+      capacity_basis: capacityBasis,
+      max_tables_per_slot: maxTables,
+      pending_blocks_capacity: pendingBlocksCapacity,
     },
     slots,
   };
@@ -166,6 +190,7 @@ const assertReservationAllowed = async ({
   date,
   time,
   partySize,
+  tablesCount = 1,
 }) => {
   if (restaurant.status !== 'approved') {
     throw ApiError.badRequest('This restaurant is not currently accepting reservations');
@@ -194,9 +219,14 @@ const assertReservationAllowed = async ({
   if (!slot.is_available) {
     throw ApiError.conflict(slot.reason || 'The selected time is not available');
   }
-  if (slot.remaining < partySize) {
+  if (slot.remaining_seats < partySize) {
     throw ApiError.conflict(
-      `Only ${slot.remaining} seat(s) remain at ${requested}. Please choose another time.`,
+      `Only ${slot.remaining_seats} seat(s) remain at ${requested}. Please choose another time.`,
+    );
+  }
+  if (slot.remaining_tables < tablesCount) {
+    throw ApiError.conflict(
+      `Only ${slot.remaining_tables} table(s) remain at ${requested}. Please choose another time.`,
     );
   }
 

@@ -88,6 +88,18 @@ router.post(
 );
 
 // ---------------------------------------------------------------------------
+// Guest photo moderation
+// ---------------------------------------------------------------------------
+router.get('/photos', adminValidation.listPhotos, validate, adminController.listPhotos);
+router.patch(
+  '/photos/:photoId/moderate',
+  uuidParam('photoId'),
+  adminValidation.moderatePhoto,
+  validate,
+  adminController.moderatePhoto,
+);
+
+// ---------------------------------------------------------------------------
 // Cuisines
 // ---------------------------------------------------------------------------
 router.get('/cuisines', cuisineController.adminList);

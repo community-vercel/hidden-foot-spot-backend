@@ -2,7 +2,13 @@
 
 const { query, withTransaction } = require('../config/database');
 const { buildUpdate } = require('../utils/queryBuilder');
-const { SORT_OPTIONS } = require('../config/constants');
+const { SORT_OPTIONS, X_FACTOR_CATEGORIES, PHOTO_SOURCES, PHOTO_MODERATION_STATUS } = require('../config/constants');
+const tastingMenuModel = require('./tastingMenuModel');
+
+const X_FACTOR_LABELS = X_FACTOR_CATEGORIES.reduce((acc, item) => {
+  acc[item.code] = item.label;
+  return acc;
+}, {});
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,9 +29,14 @@ const create = async (data) => {
     `INSERT INTO restaurants (
        owner_id, name, slug, description, country_of_origin, address_line, city, state,
        country, postal_code, latitude, longitude, google_maps_url, google_place_id,
-       phone, email, website, price_range, cover_image_url, status
+       phone, email, website, price_range, cover_image_url, status,
+       social_facebook_url, social_instagram_url, social_tiktok_url,
+       viral_video_urls, influencer_review_urls, best_photo_spot,
+       creator_table_available, creator_table_conditions, x_factors,
+       whatsapp_number, zalo_number
      ) VALUES (
-       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+       $21, $22, $23, $24::jsonb, $25::jsonb, $26, $27, $28, $29::text[], $30, $31
      ) RETURNING *`,
     [
       data.ownerId,
@@ -47,7 +58,18 @@ const create = async (data) => {
       data.website || null,
       data.priceRange || null,
       data.coverImageUrl || null,
-      data.status || 'pending',
+      data.status || 'draft',
+      data.socialFacebookUrl || null,
+      data.socialInstagramUrl || null,
+      data.socialTikTokUrl || null,
+      JSON.stringify(data.viralVideoUrls || []),
+      JSON.stringify(data.influencerReviewUrls || []),
+      data.bestPhotoSpot || null,
+      data.creatorTableAvailable ?? false,
+      data.creatorTableConditions || null,
+      data.xFactors || [],
+      data.whatsappNumber || null,
+      data.zaloNumber || null,
     ],
   );
   return rows[0];
@@ -103,6 +125,18 @@ const update = async (id, data) => {
     'is_featured',
     'reservation_enabled',
     'published_at',
+    'social_facebook_url',
+    'social_instagram_url',
+    'social_tiktok_url',
+    'viral_video_urls',
+    'influencer_review_urls',
+    'best_photo_spot',
+    'signature_dish_id',
+    'creator_table_available',
+    'creator_table_conditions',
+    'x_factors',
+    'whatsapp_number',
+    'zalo_number',
   ]);
   if (!updateQuery) return findById(id);
   const { rows } = await query(updateQuery.text, updateQuery.values);
@@ -267,7 +301,8 @@ const buildListQuery = ({
              o.full_name AS owner_name,
              o.email AS owner_email,
              COALESCE(cj.list, '[]'::json) AS cuisines,
-             (SELECT COUNT(*)::int FROM restaurant_photos p WHERE p.restaurant_id = r.id) AS photo_count,
+             (SELECT COUNT(*)::int FROM restaurant_photos p
+               WHERE p.restaurant_id = r.id AND p.moderation_status = 'approved') AS photo_count,
              (SELECT COUNT(*)::int FROM menu_items mi
                WHERE mi.restaurant_id = r.id AND mi.is_available = TRUE) AS dish_count,
              ${favoriteSelect}
@@ -333,11 +368,27 @@ const setCuisines = async (restaurantId, cuisineIds = []) =>
     }
   });
 
-const getPhotos = async (restaurantId) => {
+const getPhotos = async (
+  restaurantId,
+  { approvedOnly = false, moderationStatus = null, source = null } = {},
+) => {
+  const values = [restaurantId];
+  const conditions = ['restaurant_id = $1'];
+  if (approvedOnly) {
+    conditions.push("moderation_status = 'approved'");
+  }
+  if (moderationStatus) {
+    values.push(moderationStatus);
+    conditions.push(`moderation_status = $${values.length}`);
+  }
+  if (source) {
+    values.push(source);
+    conditions.push(`source = $${values.length}`);
+  }
   const { rows } = await query(
-    `SELECT * FROM restaurant_photos WHERE restaurant_id = $1
+    `SELECT * FROM restaurant_photos WHERE ${conditions.join(' AND ')}
      ORDER BY sort_order ASC, created_at ASC`,
-    [restaurantId],
+    values,
   );
   return rows;
 };
@@ -347,22 +398,85 @@ const findPhoto = async (photoId) => {
   return rows[0] || null;
 };
 
-const addPhoto = async ({ restaurantId, url, caption = null, category = 'gallery' }) => {
+const addPhoto = async ({
+  restaurantId,
+  url,
+  caption = null,
+  category = 'atmosphere',
+  source = PHOTO_SOURCES.OWNER,
+  moderationStatus = PHOTO_MODERATION_STATUS.APPROVED,
+  submittedBy = null,
+}) => {
   const { rows: orderRows } = await query(
     'SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM restaurant_photos WHERE restaurant_id = $1',
     [restaurantId],
   );
 
   const { rows } = await query(
-    `INSERT INTO restaurant_photos (restaurant_id, url, caption, category, sort_order)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [restaurantId, url, caption, category, orderRows[0].next_order],
+    `INSERT INTO restaurant_photos (
+       restaurant_id, url, caption, category, sort_order,
+       source, moderation_status, submitted_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+    [
+      restaurantId,
+      url,
+      caption,
+      category,
+      orderRows[0].next_order,
+      source,
+      moderationStatus,
+      submittedBy,
+    ],
   );
 
-  if (category === 'cover') {
+  if (category === 'cover' && moderationStatus === PHOTO_MODERATION_STATUS.APPROVED) {
     await query('UPDATE restaurants SET cover_image_url = $1 WHERE id = $2', [url, restaurantId]);
   }
   return rows[0];
+};
+
+const moderatePhoto = async (photoId, { status, note = null, reviewedBy = null }) => {
+  const { rows } = await query(
+    `UPDATE restaurant_photos
+     SET moderation_status = $1,
+         moderation_note = $2,
+         reviewed_by = $3,
+         reviewed_at = NOW()
+     WHERE id = $4 RETURNING *`,
+    [status, note, reviewedBy, photoId],
+  );
+  return rows[0] || null;
+};
+
+const listPhotosForModeration = async ({ status = 'pending', source = null, limit = 20, offset = 0 }) => {
+  const values = [];
+  const conditions = ['1 = 1'];
+  if (status) {
+    values.push(status);
+    conditions.push(`p.moderation_status = $${values.length}`);
+  }
+  if (source) {
+    values.push(source);
+    conditions.push(`p.source = $${values.length}`);
+  }
+  const where = conditions.join(' AND ');
+  const countResult = await query(
+    `SELECT COUNT(*)::int AS total FROM restaurant_photos p WHERE ${where}`,
+    values,
+  );
+  values.push(limit, offset);
+  const { rows } = await query(
+    `SELECT p.*, r.name AS restaurant_name, r.slug AS restaurant_slug,
+            u.full_name AS submitted_by_name, u.email AS submitted_by_email
+     FROM restaurant_photos p
+     JOIN restaurants r ON r.id = p.restaurant_id
+     LEFT JOIN users u ON u.id = p.submitted_by
+     WHERE ${where}
+     ORDER BY p.created_at DESC
+     LIMIT $${values.length - 1} OFFSET $${values.length}`,
+    values,
+  );
+  return { photos: rows, total: countResult.rows[0].total };
 };
 
 const updatePhoto = async (photoId, data) => {
@@ -371,11 +485,13 @@ const updatePhoto = async (photoId, data) => {
     'caption',
     'category',
     'sort_order',
+    'moderation_status',
+    'moderation_note',
   ]);
   if (!updateQuery) return findPhoto(photoId);
   const { rows } = await query(updateQuery.text, updateQuery.values);
   const photo = rows[0];
-  if (photo && photo.category === 'cover') {
+  if (photo && photo.category === 'cover' && photo.moderation_status === 'approved') {
     await query('UPDATE restaurants SET cover_image_url = $1 WHERE id = $2', [
       photo.url,
       photo.restaurant_id,
@@ -445,6 +561,9 @@ const getReservationSettings = async (restaurantId) => {
       advance_booking_days: 30,
       max_party_size: 12,
       auto_confirm: false,
+      max_tables_per_slot: 10,
+      capacity_basis: 'seats',
+      pending_blocks_capacity: true,
     }
   );
 };
@@ -453,8 +572,9 @@ const upsertReservationSettings = async (restaurantId, data) => {
   const { rows } = await query(
     `INSERT INTO reservation_settings (
        restaurant_id, is_enabled, slot_duration_minutes, max_guests_per_slot,
-       min_notice_hours, advance_booking_days, max_party_size, auto_confirm
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       min_notice_hours, advance_booking_days, max_party_size, auto_confirm,
+       max_tables_per_slot, capacity_basis, pending_blocks_capacity
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (restaurant_id) DO UPDATE SET
        is_enabled = EXCLUDED.is_enabled,
        slot_duration_minutes = EXCLUDED.slot_duration_minutes,
@@ -462,7 +582,10 @@ const upsertReservationSettings = async (restaurantId, data) => {
        min_notice_hours = EXCLUDED.min_notice_hours,
        advance_booking_days = EXCLUDED.advance_booking_days,
        max_party_size = EXCLUDED.max_party_size,
-       auto_confirm = EXCLUDED.auto_confirm
+       auto_confirm = EXCLUDED.auto_confirm,
+       max_tables_per_slot = EXCLUDED.max_tables_per_slot,
+       capacity_basis = EXCLUDED.capacity_basis,
+       pending_blocks_capacity = EXCLUDED.pending_blocks_capacity
      RETURNING *`,
     [
       restaurantId,
@@ -473,6 +596,9 @@ const upsertReservationSettings = async (restaurantId, data) => {
       data.advanceBookingDays ?? 30,
       data.maxPartySize ?? 12,
       data.autoConfirm ?? false,
+      data.maxTablesPerSlot ?? 10,
+      data.capacityBasis ?? 'seats',
+      data.pendingBlocksCapacity ?? true,
     ],
   );
   return rows[0];
@@ -521,26 +647,44 @@ const getUpcomingEvents = async (restaurantId, limit = 10) => {
   return rows;
 };
 
-const getDetail = async (identifier) => {
+const getDetail = async (identifier, { includeAllPhotos = false } = {}) => {
   const restaurant = await findByIdentifier(identifier);
   if (!restaurant) return null;
 
-  const [cuisines, photos, openingHours, reservationSettings, menu, events] = await Promise.all([
-    getCuisines(restaurant.id),
-    getPhotos(restaurant.id),
-    getOpeningHours(restaurant.id),
-    getReservationSettings(restaurant.id),
-    getMenu(restaurant.id),
-    getUpcomingEvents(restaurant.id),
-  ]);
+  const [cuisines, photos, openingHours, reservationSettings, menu, events, tastingMenus] =
+    await Promise.all([
+      getCuisines(restaurant.id),
+      getPhotos(restaurant.id, { approvedOnly: !includeAllPhotos }),
+      getOpeningHours(restaurant.id),
+      getReservationSettings(restaurant.id),
+      getMenu(restaurant.id, { includeUnavailable: includeAllPhotos }),
+      getUpcomingEvents(restaurant.id),
+      tastingMenuModel.listByRestaurant(restaurant.id, { includeInactive: includeAllPhotos }),
+    ]);
+
+  let signatureDish = null;
+  if (restaurant.signature_dish_id) {
+    const { rows } = await query('SELECT * FROM menu_items WHERE id = $1', [
+      restaurant.signature_dish_id,
+    ]);
+    signatureDish = rows[0] || null;
+  }
+
+  const xFactors = Array.isArray(restaurant.x_factors) ? restaurant.x_factors : [];
 
   return {
     ...restaurant,
+    x_factors: xFactors,
+    x_factor_details: xFactors
+      .filter((code) => X_FACTOR_LABELS[code])
+      .map((code) => ({ code, label: X_FACTOR_LABELS[code] })),
+    signature_dish: signatureDish,
     cuisines,
     photos,
     opening_hours: openingHours,
     reservation_settings: reservationSettings,
     menu,
+    tasting_menus: tastingMenus,
     upcoming_events: events,
   };
 };
@@ -625,6 +769,8 @@ module.exports = {
   getPhotos,
   findPhoto,
   addPhoto,
+  moderatePhoto,
+  listPhotosForModeration,
   updatePhoto,
   deletePhoto,
   reorderPhotos,

@@ -78,6 +78,21 @@ const eventStatus = [
     .withMessage('Invalid event status'),
 ];
 
+const listPhotos = [
+  ...paginationRules,
+  query('status')
+    .optional({ values: 'falsy' })
+    .isIn(['pending', 'approved', 'rejected']),
+  query('source').optional({ values: 'falsy' }).isIn(['owner', 'guest']),
+];
+
+const moderatePhoto = [
+  body('status')
+    .isIn(['approved', 'rejected'])
+    .withMessage('status must be approved or rejected'),
+  body('note').optional({ nullable: true }).isLength({ max: 1000 }),
+];
+
 module.exports = {
   listUsers,
   updateUserStatus,
@@ -90,4 +105,6 @@ module.exports = {
   updateLanguage,
   updateReport,
   eventStatus,
+  listPhotos,
+  moderatePhoto,
 };

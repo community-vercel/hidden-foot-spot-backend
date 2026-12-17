@@ -36,4 +36,33 @@ const translationLimiter = rateLimit({
   },
 });
 
-module.exports = { apiLimiter, authLimiter, translationLimiter };
+const onboardingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many onboarding requests. Please try again later.',
+  },
+});
+
+const onboardingCodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: {
+    success: false,
+    message: 'Too many attempts. Please try again in 15 minutes.',
+  },
+});
+
+module.exports = {
+  apiLimiter,
+  authLimiter,
+  translationLimiter,
+  onboardingLimiter,
+  onboardingCodeLimiter,
+};

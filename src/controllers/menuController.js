@@ -75,7 +75,13 @@ const createItem = asyncHandler(async (req, res) => {
     imageUrl: req.body.imageUrl,
     isAvailable: req.body.isAvailable,
     isFeatured: req.body.isFeatured,
+    isSignature: req.body.isSignature,
     sortOrder: req.body.sortOrder,
+    isVegetarian: req.body.isVegetarian,
+    isVegan: req.body.isVegan,
+    isGlutenFree: req.body.isGlutenFree,
+    isNutFree: req.body.isNutFree,
+    dietaryNotes: req.body.dietaryNotes,
   });
   return created(res, item, 'Dish created successfully');
 });
@@ -101,7 +107,13 @@ const updateItem = asyncHandler(async (req, res) => {
     image_url: req.body.imageUrl,
     is_available: req.body.isAvailable,
     is_featured: req.body.isFeatured,
+    is_signature: req.body.isSignature,
     sort_order: req.body.sortOrder,
+    is_vegetarian: req.body.isVegetarian,
+    is_vegan: req.body.isVegan,
+    is_gluten_free: req.body.isGlutenFree,
+    is_nut_free: req.body.isNutFree,
+    dietary_notes: req.body.dietaryNotes,
   });
   return success(res, updated, 'Dish updated successfully');
 });
