@@ -54,6 +54,21 @@ const getMap = async (entityType, entityIds, locale) => {
   }, {});
 };
 
+/**
+ * Fetch cached translation rows with source hashes for a page of entities.
+ * Used to find missing or stale translations that must be refreshed.
+ */
+const getRecords = async (entityType, entityIds, locale) => {
+  if (!entityIds.length || !locale) return [];
+
+  const { rows } = await query(
+    `SELECT entity_id, field, text, source_hash FROM translations
+     WHERE entity_type = $1 AND entity_id = ANY($2::uuid[]) AND locale = $3`,
+    [entityType, entityIds, locale],
+  );
+  return rows;
+};
+
 const listForEntity = async (entityType, entityId) => {
   const { rows } = await query(
     `SELECT * FROM translations WHERE entity_type = $1 AND entity_id = $2
@@ -101,4 +116,4 @@ const removeForEntity = async (entityType, entityId) => {
   return rowCount;
 };
 
-module.exports = { upsert, findOne, getMap, listForEntity, list, remove, removeForEntity };
+module.exports = { upsert, findOne, getMap, getRecords, listForEntity, list, remove, removeForEntity };
