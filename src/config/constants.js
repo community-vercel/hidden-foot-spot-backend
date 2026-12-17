@@ -12,6 +12,7 @@ const USER_STATUS = Object.freeze({
 });
 
 const RESTAURANT_STATUS = Object.freeze({
+  DRAFT: 'draft',
   PENDING: 'pending',
   APPROVED: 'approved',
   REJECTED: 'rejected',
@@ -45,7 +46,70 @@ const REPORT_STATUS = Object.freeze({
   DISMISSED: 'dismissed',
 });
 
-const PHOTO_CATEGORIES = Object.freeze(['cover', 'gallery', 'food', 'interior', 'event']);
+// Gallery categories. The last three legacy values remain valid for old rows.
+const PHOTO_CATEGORIES = Object.freeze([
+  'cover',
+  'atmosphere',
+  'dishes',
+  'tasting_dishes',
+  'interior',
+  'menu_photos',
+  'x_factor',
+  'guest',
+  'gallery',
+  'food',
+  'event',
+]);
+
+const PHOTO_MODERATION_STATUS = Object.freeze({
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+});
+
+const PHOTO_SOURCES = Object.freeze({
+  OWNER: 'owner',
+  GUEST: 'guest',
+});
+
+const X_FACTOR_CATEGORIES = Object.freeze([
+  { code: 'courtyard_garden_rooftop', label: 'Unique Courtyard Garden or Rooftop Terrace' },
+  { code: 'hidden_backyard_patio', label: 'Hidden Backyard or Patio' },
+  { code: 'spectacular_view', label: 'Spectacular View / Height' },
+  { code: 'unique_interior', label: 'Unique Artwork or Striking Interior' },
+  { code: 'secret_location_entrance', label: 'Unique Location or Secret Entrance' },
+  { code: 'remarkable_story', label: 'Remarkable History or Story' },
+  { code: 'historical_heritage', label: 'Historical Heritage & Legacy' },
+  { code: 'hotel_restaurant', label: 'Exclusive Hotel Restaurant' },
+  { code: 'live_culture_entertainment', label: 'Live Culture & Entertainment' },
+  { code: 'wine_cellar', label: 'Extensive or Exclusive Wine Cellar' },
+  { code: 'craft_beverage_pairing', label: 'Craft Beverage or Cocktail Pairing' },
+  { code: 'tableside_cooking', label: 'Table-side Cooking & Show' },
+  { code: 'chefs_table', label: 'Chef’s Table Experience' },
+  { code: 'traditional_feast', label: 'Traditional Feast or Shared Dining' },
+  { code: 'creator_table', label: 'Content Creator / Instagram Table' },
+  { code: 'special_tasting_menu', label: 'Special Tasting / Fixed Menu' },
+  { code: 'secret_mystery', label: 'Secret Mystery Option' },
+]);
+
+const X_FACTOR_CODES = Object.freeze(X_FACTOR_CATEGORIES.map((item) => item.code));
+
+const CAPACITY_BASES = Object.freeze(['seats', 'tables']);
+
+const TASTING_COURSE_TYPES = Object.freeze([
+  'welcome',
+  'amuse',
+  'starter',
+  'main',
+  'dessert',
+  'drink',
+  'course',
+  'other',
+]);
+
+const PAYMENT_MODES = Object.freeze({
+  PAY_ON_SITE: 'pay_on_site',
+});
 
 const TRANSLATABLE_FIELDS = Object.freeze({
   restaurant: ['name', 'description'],
@@ -76,6 +140,13 @@ module.exports = {
   EVENT_BOOKING_STATUS,
   REPORT_STATUS,
   PHOTO_CATEGORIES,
+  PHOTO_MODERATION_STATUS,
+  PHOTO_SOURCES,
+  X_FACTOR_CATEGORIES,
+  X_FACTOR_CODES,
+  CAPACITY_BASES,
+  TASTING_COURSE_TYPES,
+  PAYMENT_MODES,
   TRANSLATABLE_FIELDS,
   LANGUAGE_CODES,
   SORT_OPTIONS,

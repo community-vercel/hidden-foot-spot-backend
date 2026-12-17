@@ -37,8 +37,11 @@ const create = async ({
   reservationDate,
   reservationTime,
   partySize,
+  tablesCount = 1,
   specialRequest = null,
-  capacity,
+  maxGuests,
+  maxTables,
+  pendingBlocksCapacity = true,
   autoConfirm = false,
 }) =>
   withTransaction(async (client) => {
@@ -47,19 +50,30 @@ const create = async ({
       `${restaurantId}:${reservationDate}:${reservationTime}`,
     ]);
 
+    const statuses = pendingBlocksCapacity ? ['pending', 'confirmed'] : ['confirmed'];
     const { rows: capacityRows } = await client.query(
-      `SELECT COALESCE(SUM(party_size), 0)::int AS booked
+      `SELECT COALESCE(SUM(party_size), 0)::int AS booked_seats,
+              COALESCE(SUM(tables_count), 0)::int AS booked_tables
        FROM reservations
        WHERE restaurant_id = $1
          AND reservation_date = $2
          AND reservation_time = $3
-         AND status IN ('pending', 'confirmed')`,
-      [restaurantId, reservationDate, reservationTime],
+         AND status = ANY($4::text[])`,
+      [restaurantId, reservationDate, reservationTime, statuses],
     );
 
-    if (capacityRows[0].booked + partySize > capacity) {
+    const bookedSeats = capacityRows[0].booked_seats;
+    const bookedTables = capacityRows[0].booked_tables;
+    if (bookedSeats + partySize > maxGuests) {
       const error = new Error(
         'The selected time slot no longer has enough seats for this party size',
+      );
+      error.statusCode = 409;
+      throw error;
+    }
+    if (bookedTables + tablesCount > maxTables) {
+      const error = new Error(
+        'The selected time slot no longer has enough tables for this booking',
       );
       error.statusCode = 409;
       throw error;
@@ -68,8 +82,8 @@ const create = async ({
     const { rows } = await client.query(
       `INSERT INTO reservations (
          code, customer_id, restaurant_id, reservation_date, reservation_time,
-         party_size, special_request, status
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         party_size, tables_count, special_request, status
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         reservationCode(),
@@ -78,6 +92,7 @@ const create = async ({
         reservationDate,
         reservationTime,
         partySize,
+        tablesCount,
         specialRequest,
         autoConfirm ? 'confirmed' : 'pending',
       ],
@@ -197,7 +212,15 @@ const updateByOwner = async (id, data, handledBy = null) => {
     'reservations',
     id,
     { ...data, handled_by: handledBy || undefined },
-    ['status', 'owner_note', 'reservation_date', 'reservation_time', 'party_size', 'handled_by'],
+    [
+      'status',
+      'owner_note',
+      'reservation_date',
+      'reservation_time',
+      'party_size',
+      'tables_count',
+      'handled_by',
+    ],
   );
   if (!updateQuery) return findById(id);
   await query(updateQuery.text, updateQuery.values);
@@ -215,37 +238,51 @@ const cancelByCustomer = async (id, customerId) => {
   return rows.length > 0;
 };
 
-const countBookedSeats = async (restaurantId, date, time, excludeId = null) => {
-  const values = [restaurantId, date, time];
+const capacityStatuses = (pendingBlocksCapacity = true) =>
+  pendingBlocksCapacity ? ['pending', 'confirmed'] : ['confirmed'];
+
+const countSlotUsage = async (restaurantId, date, time, { excludeId = null, pendingBlocksCapacity = true } = {}) => {
+  const values = [restaurantId, date, time, capacityStatuses(pendingBlocksCapacity)];
   let exclude = '';
   if (excludeId) {
     values.push(excludeId);
     exclude = `AND id <> $${values.length}`;
   }
   const { rows } = await query(
-    `SELECT COALESCE(SUM(party_size), 0)::int AS booked
+    `SELECT COALESCE(SUM(party_size), 0)::int AS booked_seats,
+            COALESCE(SUM(tables_count), 0)::int AS booked_tables
      FROM reservations
      WHERE restaurant_id = $1
        AND reservation_date = $2
        AND reservation_time = $3
-       AND status IN ('pending', 'confirmed')
+       AND status = ANY($4::text[])
        ${exclude}`,
     values,
   );
-  return rows[0].booked;
+  return rows[0];
 };
 
-const getSlotOccupancy = async (restaurantId, date) => {
+const countBookedSeats = async (restaurantId, date, time, excludeId = null, pendingBlocksCapacity = true) => {
+  const usage = await countSlotUsage(restaurantId, date, time, {
+    excludeId,
+    pendingBlocksCapacity,
+  });
+  return usage.booked_seats;
+};
+
+const getSlotOccupancy = async (restaurantId, date, { pendingBlocksCapacity = true } = {}) => {
   const { rows } = await query(
     `SELECT TO_CHAR(reservation_time, 'HH24:MI') AS time,
+            COALESCE(SUM(party_size), 0)::int AS booked_seats,
+            COALESCE(SUM(tables_count), 0)::int AS booked_tables,
             COALESCE(SUM(party_size), 0)::int AS booked
      FROM reservations
      WHERE restaurant_id = $1
        AND reservation_date = $2
-       AND status IN ('pending', 'confirmed')
+       AND status = ANY($3::text[])
      GROUP BY reservation_time
      ORDER BY reservation_time`,
-    [restaurantId, date],
+    [restaurantId, date, capacityStatuses(pendingBlocksCapacity)],
   );
   return rows;
 };
@@ -275,6 +312,7 @@ module.exports = {
   listAll,
   updateByOwner,
   cancelByCustomer,
+  countSlotUsage,
   countBookedSeats,
   getSlotOccupancy,
   getRestaurantStatusCounts,

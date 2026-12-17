@@ -11,6 +11,8 @@ const menuValidation = require('../validations/menuValidation');
 const reservationValidation = require('../validations/reservationValidation');
 const eventValidation = require('../validations/eventValidation');
 const translationValidation = require('../validations/translationValidation');
+const tastingMenuController = require('../controllers/tastingMenuController');
+const tastingMenuValidation = require('../validations/tastingMenuValidation');
 const validate = require('../middlewares/validate');
 const { authenticate, authorize } = require('../middlewares/auth');
 const { ROLES, TRANSLATABLE_FIELDS } = require('../config/constants');
@@ -174,6 +176,42 @@ router.delete(
   uuidParam('itemId'),
   validate,
   menuController.deleteItem,
+);
+
+// ---------------------------------------------------------------------------
+// Tasting / fixed menus
+// ---------------------------------------------------------------------------
+router.get(
+  '/restaurants/:id/tasting-menus',
+  uuidParam('id'),
+  validate,
+  tastingMenuController.list,
+);
+router.post(
+  '/restaurants/:id/tasting-menus',
+  uuidParam('id'),
+  tastingMenuValidation.create,
+  validate,
+  tastingMenuController.create,
+);
+router.get(
+  '/tasting-menus/:menuId',
+  uuidParam('menuId'),
+  validate,
+  tastingMenuController.getOne,
+);
+router.patch(
+  '/tasting-menus/:menuId',
+  uuidParam('menuId'),
+  tastingMenuValidation.update,
+  validate,
+  tastingMenuController.update,
+);
+router.delete(
+  '/tasting-menus/:menuId',
+  uuidParam('menuId'),
+  validate,
+  tastingMenuController.remove,
 );
 
 // ---------------------------------------------------------------------------

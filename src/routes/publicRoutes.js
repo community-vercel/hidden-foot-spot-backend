@@ -26,6 +26,7 @@ router.get('/health', (req, res) =>
 );
 
 router.get('/content/home', restaurantController.home);
+router.get('/x-factors', restaurantController.listXFactors);
 router.get('/cuisines', optionalAuth, cuisineController.list);
 router.get('/languages', translationController.getLanguages);
 router.get('/translations/ui/:locale', translationController.getUiMessages);
@@ -45,6 +46,15 @@ router.post(
   authorize(ROLES.CUSTOMER, ROLES.OWNER, ROLES.ADMIN),
   upload.array('images', 10),
   uploadController.uploadImages,
+);
+
+router.post(
+  '/restaurants/:identifier/guest-photos',
+  authenticate,
+  authorize(ROLES.CUSTOMER),
+  restaurantValidation.guestPhoto,
+  validate,
+  restaurantController.submitGuestPhoto,
 );
 
 router.get(

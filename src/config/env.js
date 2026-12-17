@@ -60,6 +60,29 @@ const env = {
     maxMb: toInt(process.env.MAX_UPLOAD_MB, 5),
   },
 
+  onboarding: {
+    // Shared access code that protects the public onboarding form. In
+    // production it must be set explicitly; local development gets a default
+    // so the form can be tested without extra setup.
+    accessCode:
+      process.env.ONBOARDING_ACCESS_CODE ||
+      (process.env.NODE_ENV === 'production' ? '' : 'hfs-onboarding-dev'),
+    formUrl: (process.env.ONBOARDING_FORM_URL || 'http://localhost:3000/onboarding').replace(
+      /\/$/,
+      '',
+    ),
+    sessionExpiresIn: process.env.ONBOARDING_SESSION_EXPIRES_IN || '12h',
+  },
+
+  email: {
+    host: process.env.SMTP_HOST || '',
+    port: toInt(process.env.SMTP_PORT, 587),
+    secure: toBool(process.env.SMTP_SECURE, false),
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.EMAIL_FROM || 'Hidden Food Spots <no-reply@hiddenfoodspots.com>',
+  },
+
   admin: {
     name: process.env.ADMIN_NAME || 'Platform Administrator',
     email: (process.env.ADMIN_EMAIL || 'admin@hiddenfoodspots.com').toLowerCase(),

@@ -30,7 +30,35 @@ const mapRestaurantFields = (body) => ({
   price_range: body.priceRange,
   cover_image_url: body.coverImageUrl,
   reservation_enabled: body.reservationEnabled,
+  social_facebook_url: body.socialFacebookUrl,
+  social_instagram_url: body.socialInstagramUrl,
+  social_tiktok_url: body.socialTikTokUrl,
+  viral_video_urls:
+    body.viralVideoUrls === undefined
+      ? undefined
+      : JSON.stringify(Array.isArray(body.viralVideoUrls) ? body.viralVideoUrls : []),
+  influencer_review_urls:
+    body.influencerReviewUrls === undefined
+      ? undefined
+      : JSON.stringify(
+          Array.isArray(body.influencerReviewUrls) ? body.influencerReviewUrls : [],
+        ),
+  best_photo_spot: body.bestPhotoSpot,
+  signature_dish_id: body.signatureDishId === undefined ? undefined : body.signatureDishId || null,
+  creator_table_available: body.creatorTableAvailable,
+  creator_table_conditions: body.creatorTableConditions,
+  x_factors: body.xFactors,
+  whatsapp_number: body.whatsappNumber,
+  zalo_number: body.zaloNumber,
 });
+
+const assertSignatureDish = async (restaurantId, signatureDishId) => {
+  if (!signatureDishId) return;
+  const dish = await menuModel.findItem(signatureDishId);
+  if (!dish || dish.restaurant_id !== restaurantId) {
+    throw ApiError.badRequest('Signature photo dish must be a menu item of this restaurant');
+  }
+};
 
 const findUniqueSlug = async (name) => {
   const base = slugify(name) || 'restaurant';
@@ -55,7 +83,7 @@ const create = asyncHandler(async (req, res) => {
   const restaurant = await restaurantModel.create({
     ownerId: req.user.id,
     slug,
-    status: RESTAURANT_STATUS.PENDING,
+    status: RESTAURANT_STATUS.DRAFT,
     name: fields.name,
     description: fields.description,
     countryOfOrigin: fields.country_of_origin,
@@ -73,6 +101,19 @@ const create = asyncHandler(async (req, res) => {
     website: fields.website,
     priceRange: fields.price_range,
     coverImageUrl: fields.cover_image_url,
+    socialFacebookUrl: req.body.socialFacebookUrl,
+    socialInstagramUrl: req.body.socialInstagramUrl,
+    socialTikTokUrl: req.body.socialTikTokUrl,
+    viralVideoUrls: Array.isArray(req.body.viralVideoUrls) ? req.body.viralVideoUrls : [],
+    influencerReviewUrls: Array.isArray(req.body.influencerReviewUrls)
+      ? req.body.influencerReviewUrls
+      : [],
+    bestPhotoSpot: req.body.bestPhotoSpot,
+    creatorTableAvailable: req.body.creatorTableAvailable,
+    creatorTableConditions: req.body.creatorTableConditions,
+    xFactors: Array.isArray(req.body.xFactors) ? req.body.xFactors : [],
+    whatsappNumber: req.body.whatsappNumber,
+    zaloNumber: req.body.zaloNumber,
   });
 
   if (Array.isArray(req.body.cuisineIds)) {
@@ -83,14 +124,18 @@ const create = asyncHandler(async (req, res) => {
     await restaurantModel.setCuisines(restaurant.id, req.body.cuisineIds);
   }
 
-  const detail = await restaurantModel.getDetail(restaurant.id);
-  return created(res, detail, 'Restaurant profile created. Complete it and submit for review.');
+  const detail = await restaurantModel.getDetail(restaurant.id, { includeAllPhotos: true });
+  return created(
+    res,
+    detail,
+    'Restaurant profile created as draft. Complete it and submit for review.',
+  );
 });
 
 const getOne = asyncHandler(async (req, res) => {
   const restaurant = await restaurantService.getOwnedRestaurant(req.user.id, req.params.id);
   const [detail, completion] = await Promise.all([
-    restaurantModel.getDetail(restaurant.id),
+    restaurantModel.getDetail(restaurant.id, { includeAllPhotos: true }),
     restaurantService.getProfileCompletion(restaurant),
   ]);
   return success(res, { ...detail, completion });
@@ -98,6 +143,9 @@ const getOne = asyncHandler(async (req, res) => {
 
 const update = asyncHandler(async (req, res) => {
   const restaurant = await restaurantService.getOwnedRestaurant(req.user.id, req.params.id);
+  if (req.body.signatureDishId) {
+    await assertSignatureDish(restaurant.id, req.body.signatureDishId);
+  }
   const updated = await restaurantModel.update(restaurant.id, mapRestaurantFields(req.body));
   return success(res, updated, 'Restaurant profile updated successfully');
 });
@@ -164,7 +212,7 @@ const addPhoto = asyncHandler(async (req, res) => {
     restaurantId: restaurant.id,
     url: req.body.url,
     caption: req.body.caption || null,
-    category: req.body.category || 'gallery',
+    category: req.body.category || 'atmosphere',
   });
   return created(res, photo, 'Photo added successfully');
 });
@@ -231,7 +279,7 @@ const availability = asyncHandler(async (req, res) => {
 
 const publicPreview = asyncHandler(async (req, res) => {
   const restaurant = await restaurantService.getOwnedRestaurant(req.user.id, req.params.id);
-  const detail = await restaurantModel.getDetail(restaurant.id);
+  const detail = await restaurantModel.getDetail(restaurant.id, { includeAllPhotos: true });
   await localizationService.localizeRestaurantDetail(detail, req.query.lang || 'en');
   return success(res, detail);
 });
@@ -252,6 +300,7 @@ module.exports = {
   updatePhoto,
   deletePhoto,
   reorderPhotos,
+  assertSignatureDish,
   dashboard,
   availability,
   publicPreview,

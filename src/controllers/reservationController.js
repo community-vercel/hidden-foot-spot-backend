@@ -22,13 +22,16 @@ const create = asyncHandler(async (req, res) => {
   const restaurant = await restaurantModel.findById(req.body.restaurantId);
   if (!restaurant) throw ApiError.notFound('Restaurant not found');
 
+  const tablesCount = req.body.tablesCount ?? 1;
   const { settings } = await restaurantService.assertReservationAllowed({
     restaurant,
     date: req.body.reservationDate,
     time: req.body.reservationTime,
     partySize: req.body.partySize,
+    tablesCount,
   });
 
+  // Booking cut-off: reject requests inside the restaurant's lead-time buffer.
   if (hoursUntil(req.body.reservationDate, req.body.reservationTime) < settings.min_notice_hours) {
     throw ApiError.badRequest(
       `Reservations require at least ${settings.min_notice_hours} hour(s) notice`,
@@ -41,8 +44,11 @@ const create = asyncHandler(async (req, res) => {
     reservationDate: req.body.reservationDate,
     reservationTime: normalizeTime(req.body.reservationTime),
     partySize: req.body.partySize,
+    tablesCount,
     specialRequest: req.body.specialRequest || null,
-    capacity: settings.max_guests_per_slot,
+    maxGuests: settings.max_guests_per_slot,
+    maxTables: settings.max_tables_per_slot ?? 10,
+    pendingBlocksCapacity: settings.pending_blocks_capacity !== false,
     autoConfirm: settings.auto_confirm,
   });
 
@@ -110,7 +116,8 @@ const updateByOwner = asyncHandler(async (req, res) => {
   if (!reservation) throw ApiError.notFound('Reservation not found');
   await restaurantService.getOwnedRestaurant(req.user.id, reservation.restaurant_id);
 
-  const { status, ownerNote, reservationDate, reservationTime, partySize } = req.body;
+  const { status, ownerNote, reservationDate, reservationTime, partySize, tablesCount } =
+    req.body;
 
   if (status && status !== reservation.status) {
     const allowed = ALLOWED_TRANSITIONS[reservation.status] || [];
@@ -142,13 +149,20 @@ const updateByOwner = asyncHandler(async (req, res) => {
       partySize: Number(nextPartySize),
     });
 
-    const booked = await reservationModel.countBookedSeats(
+    const usage = await reservationModel.countSlotUsage(
       reservation.restaurant_id,
       nextDate,
       nextTime,
-      reservation.id,
+      {
+        excludeId: reservation.id,
+        pendingBlocksCapacity: settings.pending_blocks_capacity !== false,
+      },
     );
-    if (booked + Number(nextPartySize) > settings.max_guests_per_slot) {
+    if (
+      usage.booked_seats + Number(nextPartySize) > settings.max_guests_per_slot ||
+      usage.booked_tables + Number(tablesCount || reservation.tables_count || 1) >
+        (settings.max_tables_per_slot ?? 10)
+    ) {
       throw ApiError.conflict('The selected slot does not have enough remaining capacity');
     }
   }
@@ -161,6 +175,7 @@ const updateByOwner = asyncHandler(async (req, res) => {
       reservation_date: rescheduled ? nextDate : undefined,
       reservation_time: rescheduled ? nextTime : undefined,
       party_size: rescheduled ? Number(nextPartySize) : undefined,
+      tables_count: tablesCount ? Number(tablesCount) : undefined,
     },
     req.user.id,
   );

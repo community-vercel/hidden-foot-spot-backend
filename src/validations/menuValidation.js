@@ -25,6 +25,12 @@ const createItem = [
   body('imageUrl').optional({ values: 'falsy' }).isString().isLength({ max: 500 }),
   body('isAvailable').optional().isBoolean({ strict: true }).toBoolean(),
   body('isFeatured').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isSignature').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isVegetarian').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isVegan').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isGlutenFree').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isNutFree').optional().isBoolean({ strict: true }).toBoolean(),
+  body('dietaryNotes').optional({ values: 'falsy' }).isLength({ max: 2000 }),
   body('sortOrder').optional().isInt({ min: 0 }).toInt(),
 ];
 
@@ -37,6 +43,12 @@ const updateItem = [
   body('imageUrl').optional({ nullable: true }).isString().isLength({ max: 500 }),
   body('isAvailable').optional().isBoolean({ strict: true }).toBoolean(),
   body('isFeatured').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isSignature').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isVegetarian').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isVegan').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isGlutenFree').optional().isBoolean({ strict: true }).toBoolean(),
+  body('isNutFree').optional().isBoolean({ strict: true }).toBoolean(),
+  body('dietaryNotes').optional({ nullable: true }).isLength({ max: 2000 }),
   body('sortOrder').optional().isInt({ min: 0 }).toInt(),
 ];
 
