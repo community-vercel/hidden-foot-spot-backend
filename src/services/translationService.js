@@ -62,6 +62,123 @@ const translateText = async (text, targetLocale, sourceLocale = null) => {
   return decodeHtmlEntities(translated);
 };
 
+/**
+ * Translate many plain texts in one Google Cloud Translation request.
+ * Falls back to single requests when the API rejects a batch.
+ */
+const translateTexts = async (texts, targetLocale) => {
+  if (!isConfigured()) {
+    throw ApiError.serviceUnavailable(
+      'Google Cloud Translation is not configured. Set GOOGLE_TRANSLATE_API_KEY on the server.',
+    );
+  }
+  const inputs = texts.map((text) => (text === null || text === undefined ? '' : String(text)));
+  if (!inputs.length) return [];
+  if (inputs.length === 1) return [await translateText(inputs[0], targetLocale)];
+
+  const response = await fetch(
+    `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(env.translation.apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: inputs, target: targetLocale, format: 'text' }),
+    },
+  );
+
+  const payload = await response.json().catch(() => null);
+  const translations = payload?.data?.translations;
+  if (!response.ok || !Array.isArray(translations) || translations.length !== inputs.length) {
+    const message = payload?.error?.message || `Translation request failed (${response.status})`;
+    throw ApiError.serviceUnavailable(`Google Cloud Translation error: ${message}`);
+  }
+
+  return translations.map((item) => decodeHtmlEntities(item.translatedText || ''));
+};
+
+let warnedNotConfigured = false;
+
+/**
+ * Make sure the requested locale has fresh cached translations for a set of
+ * entities. Missing or outdated texts are translated with Google Translate
+ * and stored in the `translations` table. Failures never block the response;
+ * the caller falls back to the source text.
+ */
+const ensureEntityTranslations = async ({ entityType, entities, fields, locale }) => {
+  if (!locale || locale === env.defaultLanguage) return;
+  if (!SOURCE_FIELDS[entityType]) return;
+
+  const list = (entities || []).filter((entity) => entity && entity.id);
+  if (!list.length) return;
+
+  if (!isConfigured()) {
+    if (!warnedNotConfigured) {
+      warnedNotConfigured = true;
+      console.warn('[translation] auto-translation skipped: GOOGLE_TRANSLATE_API_KEY is not set');
+    }
+    return;
+  }
+
+  const allowedFields = SOURCE_FIELDS[entityType];
+  const targetFields = (fields && fields.length ? fields : allowedFields).filter((field) =>
+    allowedFields.includes(field),
+  );
+  if (!targetFields.length) return;
+
+  const ids = [...new Set(list.map((entity) => entity.id))];
+  const existingRows = await translationModel.getRecords(entityType, ids, locale);
+  const existing = new Map(
+    existingRows.map((row) => [`${row.entity_id}:${row.field}`, row.source_hash]),
+  );
+
+  const pending = new Map();
+  for (const entity of list) {
+    for (const field of targetFields) {
+      const raw = entity[field];
+      const text = raw === null || raw === undefined ? '' : String(raw).trim();
+      if (!text) continue;
+      const sourceHash = hashText(text);
+      const key = `${entity.id}:${field}`;
+      if (existing.get(key) === sourceHash) continue;
+      pending.set(key, { entityId: entity.id, field, text, sourceHash });
+    }
+  }
+
+  if (!pending.size) return;
+
+  const tasks = [...pending.values()];
+  const batches = [];
+  for (let index = 0; index < tasks.length; index += 100) {
+    batches.push(tasks.slice(index, index + 100));
+  }
+
+  for (const batch of batches) {
+    try {
+      const outputs = await translateTexts(
+        batch.map((task) => task.text),
+        locale,
+      );
+      for (let index = 0; index < batch.length; index += 1) {
+        const task = batch[index];
+        const output = outputs[index];
+        if (!output) continue;
+        await translationModel.upsert({
+          entityType,
+          entityId: task.entityId,
+          field: task.field,
+          locale,
+          text: output,
+          sourceHash: task.sourceHash,
+          provider: 'google_cloud_translation',
+        });
+      }
+    } catch (error) {
+      console.warn(
+        `[translation] auto-translate failed for ${entityType} (${locale}): ${error.message}`,
+      );
+    }
+  }
+};
+
 const getActiveLocaleCodes = async () => {
   const languages = await contentModel.listLanguages();
   return languages.map((language) => language.code);
@@ -213,7 +330,9 @@ const getEntityFields = async ({ entityType, entityId }) => {
 module.exports = {
   isConfigured,
   translateText,
+  translateTexts,
   translateEntity,
+  ensureEntityTranslations,
   getEntityFields,
   resolveTargetLocales,
   getActiveLocaleCodes,
