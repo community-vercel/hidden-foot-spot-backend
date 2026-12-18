@@ -494,5 +494,14 @@
   "photo.guest": "Guest / atmosphere photos",
   "errors.noInternetTitle": "No internet connection",
   "errors.noInternetBody": "Check your Wi-Fi or mobile data, then try again.",
-  "errors.genericTitle": "Something went wrong"
+  "errors.genericTitle": "Something went wrong",
+  "auth.showPassword": "Show password",
+  "auth.hidePassword": "Hide password",
+  "auth.signUpSubtitle": "Create an account to book tables, get event tickets and save your favorite spots.",
+  "auth.noAccountPrompt": "New to Hidden Food Spots?",
+  "auth.signUpLink": "Create account",
+  "auth.haveAccountPrompt": "Already have an account?",
+  "auth.signInLink": "Sign in",
+  "auth.roleCustomerShort": "Food lover",
+  "auth.roleOwnerShort": "Restaurant owner"
 }
