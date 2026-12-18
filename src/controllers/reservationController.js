@@ -3,6 +3,7 @@
 const restaurantModel = require('../models/restaurantModel');
 const reservationModel = require('../models/reservationModel');
 const restaurantService = require('../services/restaurantService');
+const notificationService = require('../services/notificationService');
 const asyncHandler = require('../utils/asyncHandler');
 const { success, created, paginated } = require('../utils/response');
 const { getPagination, buildPagination } = require('../utils/pagination');
@@ -53,6 +54,23 @@ const create = asyncHandler(async (req, res) => {
   });
 
   const detail = await reservationModel.findById(reservation.id);
+  void notificationService.sendToUser(req.user.id, {
+    title: 'Booking submitted',
+    body: `Your table request at ${restaurant.name} is ${detail.status}.`,
+    data: { type: 'reservation', id: detail.id, status: detail.status },
+  });
+  if (restaurant.owner_id) {
+    void notificationService.sendToUser(restaurant.owner_id, {
+      title: 'New booking request',
+      body: `${detail.customer_name || 'A customer'} requested a table at ${restaurant.name}.`,
+      data: { type: 'reservation', id: detail.id, status: detail.status },
+    });
+  }
+  void notificationService.sendToRole('admin', {
+    title: 'New booking request',
+    body: `${detail.customer_name || 'A customer'} requested a table at ${restaurant.name}.`,
+    data: { type: 'reservation', id: detail.id, status: detail.status },
+  });
   return created(res, detail, 'Reservation request submitted successfully');
 });
 
@@ -180,6 +198,13 @@ const updateByOwner = asyncHandler(async (req, res) => {
     req.user.id,
   );
 
+  if (status && status !== reservation.status) {
+    void notificationService.sendToUser(reservation.customer_id, {
+      title: 'Booking updated',
+      body: `Your booking at ${reservation.restaurant_name} is now ${status}.`,
+      data: { type: 'reservation', id: reservation.id, status },
+    });
+  }
   return success(res, updated, 'Reservation updated successfully');
 });
 
@@ -206,6 +231,13 @@ const adminUpdate = asyncHandler(async (req, res) => {
     { status: req.body.status, owner_note: req.body.ownerNote },
     req.user.id,
   );
+  if (req.body.status && req.body.status !== reservation.status) {
+    void notificationService.sendToUser(reservation.customer_id, {
+      title: 'Booking updated',
+      body: `Your booking at ${reservation.restaurant_name} is now ${req.body.status}.`,
+      data: { type: 'reservation', id: reservation.id, status: req.body.status },
+    });
+  }
   return success(res, updated, 'Reservation updated successfully');
 });
 
