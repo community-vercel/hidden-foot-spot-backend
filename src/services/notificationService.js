@@ -33,7 +33,16 @@ const init = () => {
 const isConfigured = () => init();
 
 const sendTokens = async (tokens, payload) => {
-  if (!isConfigured() || !tokens || tokens.length === 0) return;
+  if (!isConfigured()) {
+    // eslint-disable-next-line no-console
+    console.warn('Push send skipped: Firebase not configured');
+    return;
+  }
+  if (!tokens || tokens.length === 0) {
+    // eslint-disable-next-line no-console
+    console.warn('Push send skipped: no device tokens');
+    return;
+  }
   const message = {
     tokens,
     notification: {
