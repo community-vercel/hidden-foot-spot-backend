@@ -242,7 +242,7 @@
   "errors.forbidden": "You do not have permission to do that.",
   "errors.notFound": "We could not find what you were looking for.",
   "errors.validation": "Please check the information you entered.",
-  "errors.network": "Network error. Check your connection and try again.",
+  "errors.network": "No internet connection. Check your network and try again.",
   "success.saved": "Saved successfully",
   "success.deleted": "Deleted successfully",
   "success.cancelled": "Cancelled successfully",
@@ -491,5 +491,8 @@
   "photo.tasting_dishes": "Tasting / special menu dishes",
   "photo.menu_photos": "Menu photos",
   "photo.x_factor": "X-Factor photos",
-  "photo.guest": "Guest / atmosphere photos"
+  "photo.guest": "Guest / atmosphere photos",
+  "errors.noInternetTitle": "No internet connection",
+  "errors.noInternetBody": "Check your Wi-Fi or mobile data, then try again.",
+  "errors.genericTitle": "Something went wrong"
 }
