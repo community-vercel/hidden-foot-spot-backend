@@ -508,5 +508,14 @@
   "profile.tasteSubtitle": "Choose the cuisines you love",
   "profile.preferences": "Preferences",
   "profile.security": "Security",
-  "owner.restaurantsCount": "{count} restaurants"
+  "owner.restaurantsCount": "{count} restaurants",
+  "common.selectedCount": "{count} selected",
+  "owner.uploadPhoto": "Upload photo",
+  "owner.uploadCover": "Upload cover photo",
+  "owner.coverPhoto": "Cover photo",
+  "owner.changePhoto": "Change photo",
+  "owner.removePhoto": "Remove photo",
+  "owner.uploading": "Uploading...",
+  "owner.chooseFromGallery": "Choose from gallery",
+  "owner.takePhoto": "Take a photo"
 }
