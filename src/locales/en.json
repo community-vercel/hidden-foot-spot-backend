@@ -503,5 +503,10 @@
   "auth.haveAccountPrompt": "Already have an account?",
   "auth.signInLink": "Sign in",
   "auth.roleCustomerShort": "Food lover",
-  "auth.roleOwnerShort": "Restaurant owner"
+  "auth.roleOwnerShort": "Restaurant owner",
+  "profile.editSubtitle": "Update your name and phone number",
+  "profile.tasteSubtitle": "Choose the cuisines you love",
+  "profile.preferences": "Preferences",
+  "profile.security": "Security",
+  "owner.restaurantsCount": "{count} restaurants"
 }
