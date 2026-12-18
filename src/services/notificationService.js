@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const admin = require('firebase-admin');
+const { getMessaging } = require('firebase-admin/messaging');
 const deviceTokenModel = require('../models/deviceTokenModel');
 
 let initialized = false;
@@ -66,7 +67,7 @@ const sendTokens = async (tokens, payload) => {
     data: payload.data || {},
   };
   try {
-    const response = await admin.messaging().sendEachForMulticast(message);
+    const response = await getMessaging().sendEachForMulticast(message);
     const invalid = [];
     response.responses.forEach((result, index) => {
       if (!result.success) {
