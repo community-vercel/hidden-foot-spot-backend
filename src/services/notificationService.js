@@ -20,7 +20,6 @@ const init = () => {
   if (initAttempted) return initialized;
   initAttempted = true;
 
-  // Reuse an already-initialized default app (e.g. after a hot reload).
   if (admin.apps && admin.apps.length > 0) {
     initialized = true;
     return initialized;
@@ -46,7 +45,6 @@ const init = () => {
       );
     }
   } catch (error) {
-    // Keep the API working when Firebase is not configured.
     warnNotConfigured('Firebase push notifications are not configured: ' + error.message);
     initialized = false;
   }
@@ -97,40 +95,55 @@ const sendTokens = async (tokens, payload) => {
 };
 
 const sendToUser = async (userId, payload) => {
-  let rows = [];
   try {
-    rows = await deviceTokenModel.listForUser(userId);
+    let rows = [];
+    try {
+      rows = await deviceTokenModel.listForUser(userId);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn('Push token lookup failed:', error.message);
+      return;
+    }
+    await sendTokens(rows.map((row) => row.token), payload);
   } catch (error) {
     // eslint-disable-next-line no-console
-    console.warn('Push token lookup failed:', error.message);
-    return;
+    console.warn('Push send failed:', error.message);
   }
-  await sendTokens(rows.map((row) => row.token), payload);
 };
 
 const sendToRole = async (role, payload) => {
-  let tokens = [];
   try {
-    tokens = await deviceTokenModel.listTokensByRole(role);
+    let tokens = [];
+    try {
+      tokens = await deviceTokenModel.listTokensByRole(role);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn('Push token lookup failed:', error.message);
+      return;
+    }
+    await sendTokens(tokens, payload);
   } catch (error) {
     // eslint-disable-next-line no-console
-    console.warn('Push token lookup failed:', error.message);
-    return;
+    console.warn('Push send failed:', error.message);
   }
-  await sendTokens(tokens, payload);
 };
 
 const sendToUsers = async (userIds, payload) => {
-  let rows = [];
   try {
-    rows = await deviceTokenModel.listForUsers(userIds);
+    let rows = [];
+    try {
+      rows = await deviceTokenModel.listForUsers(userIds);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn('Push token lookup failed:', error.message);
+      return;
+    }
+    const tokens = rows.map((row) => row.token);
+    await sendTokens(tokens, payload);
   } catch (error) {
     // eslint-disable-next-line no-console
-    console.warn('Push token lookup failed:', error.message);
-    return;
+    console.warn('Push send failed:', error.message);
   }
-  const tokens = rows.map((row) => row.token);
-  await sendTokens(tokens, payload);
 };
 
 module.exports = { isConfigured, sendToUser, sendToUsers, sendToRole };
