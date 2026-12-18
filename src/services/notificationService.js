@@ -1,33 +1,53 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const admin = require('firebase-admin');
 const deviceTokenModel = require('../models/deviceTokenModel');
 
 let initialized = false;
 let initAttempted = false;
+let notConfiguredWarned = false;
+
+const warnNotConfigured = (message) => {
+  if (notConfiguredWarned) return;
+  notConfiguredWarned = true;
+  // eslint-disable-next-line no-console
+  console.warn(message);
+};
 
 const init = () => {
   if (initAttempted) return initialized;
   initAttempted = true;
+
+  // Reuse an already-initialized default app (e.g. after a hot reload).
+  if (admin.apps && admin.apps.length > 0) {
+    initialized = true;
+    return initialized;
+  }
+
   try {
     const json = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
     const filePath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+
     if (json) {
       admin.initializeApp({ credential: admin.cert(JSON.parse(json)) });
       initialized = true;
     } else if (filePath) {
-      // eslint-disable-next-line global-require, import/no-dynamic-require
-      const serviceAccount = require(filePath);
+      const resolved = path.isAbsolute(filePath)
+        ? filePath
+        : path.resolve(process.cwd(), filePath);
+      const serviceAccount = JSON.parse(fs.readFileSync(resolved, 'utf8'));
       admin.initializeApp({ credential: admin.cert(serviceAccount) });
       initialized = true;
     } else {
-      // eslint-disable-next-line no-console
-      console.warn('Firebase push notifications are not configured: set FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_SERVICE_ACCOUNT_JSON');
+      warnNotConfigured(
+        'Firebase push notifications are not configured: set FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_SERVICE_ACCOUNT_JSON',
+      );
     }
   } catch (error) {
     // Keep the API working when Firebase is not configured.
-    // eslint-disable-next-line no-console
-    console.warn('Firebase push notifications are not configured:', error.message);
+    warnNotConfigured('Firebase push notifications are not configured: ' + error.message);
     initialized = false;
   }
   return initialized;
@@ -36,16 +56,9 @@ const init = () => {
 const isConfigured = () => init();
 
 const sendTokens = async (tokens, payload) => {
-  if (!isConfigured()) {
-    // eslint-disable-next-line no-console
-    console.warn('Push send skipped: Firebase not configured');
-    return;
-  }
-  if (!tokens || tokens.length === 0) {
-    // eslint-disable-next-line no-console
-    console.warn('Push send skipped: no device tokens');
-    return;
-  }
+  if (!isConfigured()) return;
+  if (!tokens || tokens.length === 0) return;
+
   const message = {
     tokens,
     notification: {

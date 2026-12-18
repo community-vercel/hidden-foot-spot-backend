@@ -85,6 +85,7 @@ Copy `.env.example` to `.env`. Key values:
 | `GOOGLE_TRANSLATE_API_KEY` | for auto-translation | Cloud Translation v2 key. Without it, translation endpoints return `503` and content falls back to English/manual translations |
 | `GOOGLE_MAPS_API_KEY` | for Google sync | Places API (New) key; enables rating/review sync |
 | `CORS_ORIGINS` | recommended | Comma-separated front-end origins |
+| `FIREBASE_SERVICE_ACCOUNT_PATH` or `FIREBASE_SERVICE_ACCOUNT_JSON` | for push | Firebase service account (path to JSON file or inline JSON). Without it, push notifications are disabled and the backend logs a single warning. Mobile apps also need `google-services.json` / `GoogleService-Info.plist`. |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | for seed | Initial administrator credentials |
 | `ONBOARDING_ACCESS_CODE` | for `/onboarding` | Shared access code for the public onboarding form. Required in production |
 | `ONBOARDING_FORM_URL` | for `/onboarding` | Public page URL used in the resume-link email |
