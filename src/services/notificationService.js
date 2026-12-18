@@ -13,13 +13,16 @@ const init = () => {
     const json = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
     const filePath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
     if (json) {
-      admin.initializeApp({ credential: admin.credential.cert(JSON.parse(json)) });
+      admin.initializeApp({ credential: admin.cert(JSON.parse(json)) });
       initialized = true;
     } else if (filePath) {
       // eslint-disable-next-line global-require, import/no-dynamic-require
       const serviceAccount = require(filePath);
-      admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+      admin.initializeApp({ credential: admin.cert(serviceAccount) });
       initialized = true;
+    } else {
+      // eslint-disable-next-line no-console
+      console.warn('Firebase push notifications are not configured: set FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_SERVICE_ACCOUNT_JSON');
     }
   } catch (error) {
     // Keep the API working when Firebase is not configured.
@@ -67,7 +70,12 @@ const sendTokens = async (tokens, payload) => {
       }
     });
     if (invalid.length > 0) {
-      await deviceTokenModel.removeMany(invalid);
+      try {
+        await deviceTokenModel.removeMany(invalid);
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.warn('Push token cleanup failed:', error.message);
+      }
     }
   } catch (error) {
     // eslint-disable-next-line no-console
@@ -76,17 +84,38 @@ const sendTokens = async (tokens, payload) => {
 };
 
 const sendToUser = async (userId, payload) => {
-  const rows = await deviceTokenModel.listForUser(userId);
+  let rows = [];
+  try {
+    rows = await deviceTokenModel.listForUser(userId);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.warn('Push token lookup failed:', error.message);
+    return;
+  }
   await sendTokens(rows.map((row) => row.token), payload);
 };
 
 const sendToRole = async (role, payload) => {
-  const tokens = await deviceTokenModel.listTokensByRole(role);
+  let tokens = [];
+  try {
+    tokens = await deviceTokenModel.listTokensByRole(role);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.warn('Push token lookup failed:', error.message);
+    return;
+  }
   await sendTokens(tokens, payload);
 };
 
 const sendToUsers = async (userIds, payload) => {
-  const rows = await deviceTokenModel.listForUsers(userIds);
+  let rows = [];
+  try {
+    rows = await deviceTokenModel.listForUsers(userIds);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.warn('Push token lookup failed:', error.message);
+    return;
+  }
   const tokens = rows.map((row) => row.token);
   await sendTokens(tokens, payload);
 };

@@ -72,6 +72,9 @@ jobs:
           # Install exactly the dependencies recorded in package-lock.json.
           npm ci --omit=dev
 
+          # Apply any pending database migrations.
+          npm run db:migrate
+
           # Restart the existing PM2 application.
           pm2 restart hfs-backend
 
