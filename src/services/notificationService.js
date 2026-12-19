@@ -63,8 +63,18 @@ const init = () => {
     // given the raw service account JSON, and that logs a deprecation warning.
     // Build the JWT client from the same fields ourselves and pass it in, so
     // the warning never appears and the token refresh uses one credential.
+    // The scopes are required: without them Google issues a token that FCM
+    // cannot use, and every send fails.
     admin.initializeApp({
-      credential: new JWT({ email: clientEmail, key: privateKey, projectId }),
+      credential: new JWT({
+        email: clientEmail,
+        key: privateKey,
+        projectId,
+        scopes: [
+          "https://www.googleapis.com/auth/firebase.messaging",
+          "https://www.googleapis.com/auth/cloud-platform",
+        ],
+      }),
       ...(projectId ? { projectId } : {}),
     });
     initialized = true;
@@ -82,7 +92,11 @@ const isConfigured = () => init();
 
 const sendTokens = async (tokens, payload) => {
   if (!isConfigured()) return;
-  if (!tokens || tokens.length === 0) return;
+  if (!tokens || tokens.length === 0) {
+    // eslint-disable-next-line no-console
+    console.warn("Push skipped: no device tokens found");
+    return;
+  }
 
   const message = {
     tokens,
@@ -98,6 +112,8 @@ const sendTokens = async (tokens, payload) => {
     response.responses.forEach((result, index) => {
       if (!result.success) {
         const code = result.error?.code || "";
+        // eslint-disable-next-line no-console
+        console.warn("Push send failed for one token:", code, result.error?.message || "");
         if (
           code.includes("registration-token-not-registered") ||
           code.includes("invalid-registration-token") ||
