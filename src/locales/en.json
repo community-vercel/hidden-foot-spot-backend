@@ -517,5 +517,10 @@
   "owner.removePhoto": "Remove photo",
   "owner.uploading": "Uploading...",
   "owner.chooseFromGallery": "Choose from gallery",
-  "owner.takePhoto": "Take a photo"
+  "owner.takePhoto": "Take a photo",
+  "owner.bookingDetails": "Booking details",
+  "owner.createdAt": "Booked on",
+  "owner.customer": "Customer",
+  "owner.ownerNote": "Owner note",
+  "owner.bookingUpdated": "Booking updated"
 }

@@ -459,10 +459,25 @@ const listBookingsForEvent = async (eventId, { status, limit, offset }) => {
   const { rows } = await query(
     `${BOOKING_SELECT}
      WHERE ${conditions.join(' AND ')}
-     ORDER BY eb.created_at DESC
-     LIMIT $${values.length - 1} OFFSET $${values.length}`,
+         ORDER BY eb.created_at DESC
+    LIMIT $${values.length - 1} OFFSET $${values.length}`,
     values,
   );
+
+  // Attach the ticket lines so the owner can see what was booked.
+  const ids = rows.map((row) => row.id);
+  if (ids.length > 0) {
+    const { rows: itemRows } = await query(
+      'SELECT * FROM event_booking_items WHERE booking_id = ANY($1::uuid[]) ORDER BY ticket_name',
+      [ids],
+    );
+    const byBooking = new Map();
+    for (const item of itemRows) {
+      if (!byBooking.has(item.booking_id)) byBooking.set(item.booking_id, []);
+      byBooking.get(item.booking_id).push(item);
+    }
+    for (const row of rows) row.items = byBooking.get(row.id) || [];
+  }
 
   return { bookings: rows, total: countResult.rows[0].total };
 };
