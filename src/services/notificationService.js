@@ -2,7 +2,6 @@
 
 const fs = require("fs");
 const path = require("path");
-const { JWT } = require("google-auth-library");
 const admin = require("firebase-admin");
 const { getMessaging } = require("firebase-admin/messaging");
 const deviceTokenModel = require("../models/deviceTokenModel");
@@ -59,21 +58,15 @@ const init = () => {
       );
     }
 
-    // firebase-admin 14 builds its credential with GoogleAuth.fromJSON when
-    // given the raw service account JSON, and that logs a deprecation warning.
-    // Build the JWT client from the same fields ourselves and pass it in, so
-    // the warning never appears and the token refresh uses one credential.
-    // The scopes are required: without them Google issues a token that FCM
-    // cannot use, and every send fails.
+    // admin.credential.cert returns the credential type Firebase expects and
+    // requests the right OAuth2 scopes. A bare google-auth-library JWT client
+    // returns { token, res } instead of { access_token, expires_in }, and
+    // every send fails with app/invalid-credential.
     admin.initializeApp({
-      credential: new JWT({
-        email: clientEmail,
-        key: privateKey,
+      credential: admin.credential.cert({
         projectId,
-        scopes: [
-          "https://www.googleapis.com/auth/firebase.messaging",
-          "https://www.googleapis.com/auth/cloud-platform",
-        ],
+        clientEmail,
+        privateKey,
       }),
       ...(projectId ? { projectId } : {}),
     });
