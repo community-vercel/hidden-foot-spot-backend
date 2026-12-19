@@ -99,6 +99,21 @@ const sendTokens = async (tokens, payload) => {
       body: payload.body,
     },
     data: payload.data || {},
+    // High priority and the app's own high-importance channel make the
+    // notification pop up at the top of the screen, like WhatsApp, also when
+    // the app is minimized or closed.
+    android: {
+      priority: "high",
+      notification: {
+        channelId: "hfs_alerts",
+        sound: "default",
+        defaultSound: true,
+      },
+    },
+    apns: {
+      headers: { "apns-priority": "10" },
+      payload: { aps: { sound: "default" } },
+    },
   };
   try {
     const response = await getMessaging().sendEachForMulticast(message);
