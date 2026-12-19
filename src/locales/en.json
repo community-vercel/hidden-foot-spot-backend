@@ -235,6 +235,8 @@
   "drawer.signInBlurb": "Sign in to reserve tables, book tickets and save spots.",
   "drawer.madeIn": "Made for the love of food, in Da Nang.",
   "guest.signInRequired": "Sign in required",
+  "guest.notLoggedIn": "You are not logged in.",
+  "guest.signInToContinue": "Sign in to continue.",
   "guest.bookingsBlurb": "Sign in as a customer to see your reservations and ticket bookings.",
   "guest.savedBlurb": "Sign in as a customer to save favorite restaurants.",
   "errors.generic": "Something went wrong. Please try again.",
