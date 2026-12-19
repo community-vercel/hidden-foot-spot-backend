@@ -5,6 +5,7 @@ const eventModel = require('../models/eventModel');
 const restaurantModel = require('../models/restaurantModel');
 const restaurantService = require('../services/restaurantService');
 const localizationService = require('../services/localizationService');
+const notificationService = require('../services/notificationService');
 const asyncHandler = require('../utils/asyncHandler');
 const { success, created, paginated } = require('../utils/response');
 const { getPagination, buildPagination } = require('../utils/pagination');
@@ -95,6 +96,25 @@ const bookTickets = asyncHandler(async (req, res) => {
     items: req.body.items,
     attendees: req.body.attendees || [],
     specialRequest: req.body.specialRequest || null,
+  });
+
+  void notificationService.sendToUser(req.user.id, {
+    title: 'Ticket booking submitted',
+    body: `Your ticket request for ${event.title} is ${booking.status}.`,
+    data: { type: 'event_booking', id: booking.id, status: booking.status },
+  });
+  const restaurant = await restaurantModel.findById(event.restaurant_id);
+  if (restaurant && restaurant.owner_id) {
+    void notificationService.sendToUser(restaurant.owner_id, {
+      title: 'New ticket booking',
+      body: `${booking.customer_name || 'A customer'} booked tickets for ${event.title}.`,
+      data: { type: 'event_booking', id: booking.id, status: booking.status },
+    });
+  }
+  void notificationService.sendToRole('admin', {
+    title: 'New ticket booking',
+    body: `${booking.customer_name || 'A customer'} booked tickets for ${event.title}.`,
+    data: { type: 'event_booking', id: booking.id, status: booking.status },
   });
 
   return created(res, booking, 'Ticket reservation submitted successfully');
@@ -326,6 +346,13 @@ const updateBookingStatusByOwner = asyncHandler(async (req, res) => {
     handledBy: req.user.id,
     ownerNote: req.body.ownerNote || null,
   });
+  if (req.body.status && req.body.status !== booking.status) {
+    void notificationService.sendToUser(booking.customer_id, {
+      title: 'Ticket booking updated',
+      body: `Your ticket booking for ${booking.event_title} is now ${req.body.status}.`,
+      data: { type: 'event_booking', id: booking.id, status: req.body.status },
+    });
+  }
   return success(res, updated, 'Booking updated successfully');
 });
 
@@ -384,6 +411,13 @@ const adminUpdateBookingStatus = asyncHandler(async (req, res) => {
     handledBy: req.user.id,
     ownerNote: req.body.ownerNote || null,
   });
+  if (req.body.status && req.body.status !== booking.status) {
+    void notificationService.sendToUser(booking.customer_id, {
+      title: 'Ticket booking updated',
+      body: `Your ticket booking for ${booking.event_title} is now ${req.body.status}.`,
+      data: { type: 'event_booking', id: booking.id, status: req.body.status },
+    });
+  }
   return success(res, updated, 'Booking updated successfully');
 });
 
