@@ -81,6 +81,14 @@ const env = {
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
     from: process.env.EMAIL_FROM || 'Hidden Food Spots <no-reply@hiddenfoodspots.com>',
+    // 4 = IPv4 only, 6 = IPv6 only, 0 = let the system choose. Some servers
+    // have an IPv6 address that cannot reach the internet, so connections
+    // time out when the SMTP host resolves to IPv6 first.
+    family: toInt(process.env.SMTP_FAMILY, 4),
+    connectionTimeoutMs: toInt(process.env.SMTP_CONNECTION_TIMEOUT_MS, 15000),
+    greetingTimeoutMs: toInt(process.env.SMTP_GREETING_TIMEOUT_MS, 10000),
+    socketTimeoutMs: toInt(process.env.SMTP_SOCKET_TIMEOUT_MS, 20000),
+    rejectUnauthorized: toBool(process.env.SMTP_TLS_REJECT_UNAUTHORIZED, true),
     otpExpiresMinutes: toInt(process.env.EMAIL_OTP_EXPIRES_MINUTES, 10),
     otpResendSeconds: toInt(process.env.EMAIL_OTP_RESEND_SECONDS, 60),
     otpMaxAttempts: toInt(process.env.EMAIL_OTP_MAX_ATTEMPTS, 5),

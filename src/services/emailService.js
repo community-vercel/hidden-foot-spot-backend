@@ -17,6 +17,11 @@ const getTransporter = () => {
       auth: env.email.user
         ? { user: env.email.user, pass: env.email.pass }
         : undefined,
+      family: env.email.family || undefined,
+      connectionTimeout: env.email.connectionTimeoutMs,
+      greetingTimeout: env.email.greetingTimeoutMs,
+      socketTimeout: env.email.socketTimeoutMs,
+      tls: { rejectUnauthorized: env.email.rejectUnauthorized },
     });
   }
   return transporter;
@@ -37,7 +42,14 @@ const sendEmail = async ({ to, subject, text, html }) => {
     throw new Error('SMTP is not configured');
   }
 
-  await transport.sendMail({ from: env.email.from, to, subject, text, html });
+  try {
+    await transport.sendMail({ from: env.email.from, to, subject, text, html });
+  } catch (error) {
+    console.error(
+      `[email] send failed host=${env.email.host} port=${env.email.port} secure=${env.email.secure} family=${env.email.family} code=${error.code || 'none'} message=${error.message}`,
+    );
+    throw error;
+  }
   return { delivered: true, preview: false };
 };
 
