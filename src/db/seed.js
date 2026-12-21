@@ -369,12 +369,13 @@ const EVENTS = [
 const upsertUser = async (client, account) => {
   const passwordHash = await bcrypt.hash(account.password, env.bcryptSaltRounds);
   const { rows } = await client.query(
-    `INSERT INTO users (email, password_hash, full_name, role, preferred_language, status)
-     VALUES ($1, $2, $3, $4, $5, 'active')
+    `INSERT INTO users (email, password_hash, full_name, role, preferred_language, status, email_verified_at)
+     VALUES ($1, $2, $3, $4, $5, 'active', NOW())
      ON CONFLICT (email) DO UPDATE
        SET full_name = EXCLUDED.full_name,
            role = EXCLUDED.role,
-           status = 'active'
+           status = 'active',
+           email_verified_at = COALESCE(users.email_verified_at, NOW())
      RETURNING id, email, role`,
     [account.email, passwordHash, account.name, account.role, env.defaultLanguage],
   );
@@ -774,10 +775,11 @@ const run = async () => {
     // --- Administrator -----------------------------------------------------
     const passwordHash = await bcrypt.hash(env.admin.password, env.bcryptSaltRounds);
     const adminResult = await client.query(
-      `INSERT INTO users (email, password_hash, full_name, role, preferred_language)
-       VALUES ($1, $2, $3, 'admin', $4)
+      `INSERT INTO users (email, password_hash, full_name, role, preferred_language, email_verified_at)
+       VALUES ($1, $2, $3, 'admin', $4, NOW())
        ON CONFLICT (email) DO UPDATE
-         SET full_name = EXCLUDED.full_name
+         SET full_name = EXCLUDED.full_name,
+             email_verified_at = COALESCE(users.email_verified_at, NOW())
        RETURNING id, email, full_name, role`,
       [env.admin.email, passwordHash, env.admin.name, env.defaultLanguage],
     );

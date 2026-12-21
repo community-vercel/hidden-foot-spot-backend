@@ -81,6 +81,9 @@ const env = {
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
     from: process.env.EMAIL_FROM || 'Hidden Food Spots <no-reply@hiddenfoodspots.com>',
+    otpExpiresMinutes: toInt(process.env.EMAIL_OTP_EXPIRES_MINUTES, 10),
+    otpResendSeconds: toInt(process.env.EMAIL_OTP_RESEND_SECONDS, 60),
+    otpMaxAttempts: toInt(process.env.EMAIL_OTP_MAX_ATTEMPTS, 5),
   },
 
   admin: {

@@ -1,11 +1,43 @@
 'use strict';
 
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
 const userModel = require('../models/userModel');
 const tokenModel = require('../models/tokenModel');
+const verificationCodeModel = require('../models/emailVerificationCodeModel');
+const emailService = require('./emailService');
 const ApiError = require('../utils/ApiError');
+
+const OTP_LENGTH = 6;
+const PURPOSE_VERIFY = 'email_verification';
+const PURPOSE_RESET = 'password_reset';
+
+const OTP_MESSAGES = {
+  [PURPOSE_VERIFY]: {
+    invalidOrExpired: 'This code is invalid or has expired. Request a new code.',
+    expired: 'This code has expired. Request a new code.',
+    tooMany: 'Too many incorrect attempts. Request a new code.',
+    incorrect: 'Incorrect code. Check the code and try again.',
+  },
+  [PURPOSE_RESET]: {
+    invalidOrExpired: 'This reset code is invalid or has expired. Request a new code.',
+    expired: 'This reset code has expired. Request a new code.',
+    tooMany: 'Too many incorrect attempts. Request a new code.',
+    incorrect: 'Incorrect code. Check the code and try again.',
+  },
+};
+
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const generateCode = () =>
+  crypto.randomInt(0, 10 ** OTP_LENGTH).toString().padStart(OTP_LENGTH, '0');
 
 const buildAccessToken = (user) =>
   jwt.sign(
@@ -21,7 +53,7 @@ const buildAccessToken = (user) =>
 const issueTokens = async (user, { userAgent = null, ipAddress = null } = {}) => {
   const accessToken = buildAccessToken(user);
   const refreshToken = jwt.sign(
-    { sub: user.id, role: user.role, type: 'refresh', nonce: require('crypto').randomUUID() },
+    { sub: user.id, role: user.role, type: 'refresh', nonce: crypto.randomUUID() },
     env.jwt.refreshSecret,
     { expiresIn: env.jwt.refreshExpiresIn },
   );
@@ -51,9 +83,131 @@ const sanitizeUser = (user) => {
   return safe;
 };
 
-const register = async (payload, context = {}) => {
+/**
+ * Create a fresh 6-digit code for the user, store its hash and email it.
+ * In local development without SMTP the email is written to the server log
+ * and the code is also returned so the flow can be tested.
+ */
+const sendCodeEmail = async (user, purpose) => {
+  const minutes = env.email.otpExpiresMinutes;
+  const code = generateCode();
+  const codeHash = await bcrypt.hash(code, env.bcryptSaltRounds);
+  const expiresAt = new Date(Date.now() + minutes * 60 * 1000);
+
+  await verificationCodeModel.create({ userId: user.id, codeHash, expiresAt, purpose });
+
+  const copy =
+    purpose === PURPOSE_RESET
+      ? {
+          subject: 'Reset your Hidden Food Spots password',
+          heading: 'Reset your password',
+          intro: 'Enter this 6-digit code in Hidden Food Spots to reset your password:',
+          action: 'reset your password',
+          ignore: 'If you did not ask to reset your password, ignore this email. Your password will not change.',
+          failed: 'Could not send the password reset email. Please request a new code.',
+          flag: 'requiresReset',
+        }
+      : {
+          subject: 'Your Hidden Food Spots verification code',
+          heading: 'Verify your email',
+          intro: 'Enter this 6-digit code in Hidden Food Spots to verify your email and sign in:',
+          action: 'verify your email and sign in',
+          ignore: 'If you did not create an account, ignore this email.',
+          failed: 'Could not send the verification email. Please request a new code.',
+          flag: 'requiresVerification',
+        };
+
+  const text = [
+    `Hi ${user.full_name || 'there'},`,
+    '',
+    `Your Hidden Food Spots code is: ${code}`,
+    '',
+    `Enter this code in the app to ${copy.action}. The code expires in ${minutes} minutes.`,
+    '',
+    copy.ignore,
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: Arial, Helvetica, sans-serif; color: #1f2937; max-width: 520px; margin: 0 auto; padding: 24px;">
+      <h2 style="color: #1f2937; margin: 0 0 12px;">${copy.heading}</h2>
+      <p style="line-height: 1.5;">Hi ${escapeHtml(user.full_name || 'there')},</p>
+      <p style="line-height: 1.5;">${copy.intro}</p>
+      <p style="font-size: 34px; font-weight: 800; letter-spacing: 10px; color: #e8664a; margin: 18px 0;">${code}</p>
+      <p style="line-height: 1.5;">This code expires in ${minutes} minutes.</p>
+      <p style="line-height: 1.5; color: #6b7280;">${copy.ignore}</p>
+    </div>
+  `;
+
+  let result;
+  try {
+    result = await emailService.sendEmail({ to: user.email, subject: copy.subject, text, html });
+  } catch (error) {
+    console.error(`[auth] ${purpose} email failed:`, error.message);
+    throw ApiError.serviceUnavailable(copy.failed);
+  }
+
+  const payload = {
+    email: user.email,
+    [copy.flag]: true,
+    expiresInMinutes: minutes,
+  };
+  if (!env.isProduction && result?.preview) payload.devCode = code;
+  return payload;
+};
+
+const sendVerificationCode = (user) => sendCodeEmail(user, PURPOSE_VERIFY);
+const sendPasswordResetCode = (user) => sendCodeEmail(user, PURPOSE_RESET);
+
+/** Throw while the user must wait before requesting another code for this purpose. */
+const assertResendCooldown = async (userId, purpose) => {
+  const latest = await verificationCodeModel.latestCreatedAt(userId, purpose);
+  if (!latest) return;
+  const elapsedSeconds = (Date.now() - new Date(latest).getTime()) / 1000;
+  const waitSeconds = Math.ceil(env.email.otpResendSeconds - elapsedSeconds);
+  if (waitSeconds > 0) {
+    throw ApiError.tooMany(
+      `Please wait ${waitSeconds} seconds before requesting a new code.`,
+    );
+  }
+};
+
+/** Check the latest active 6-digit code for this purpose and consume it on success. */
+const verifyCodeOrThrow = async (userId, code, purpose) => {
+  const messages = OTP_MESSAGES[purpose];
+  const record = await verificationCodeModel.findLatestActive(userId, purpose);
+  if (!record) throw ApiError.badRequest(messages.invalidOrExpired);
+  if (new Date(record.expires_at).getTime() <= Date.now()) {
+    await verificationCodeModel.consume(record.id);
+    throw ApiError.badRequest(messages.expired);
+  }
+  if (record.attempts >= env.email.otpMaxAttempts) {
+    await verificationCodeModel.consume(record.id);
+    throw ApiError.badRequest(messages.tooMany);
+  }
+
+  const matches = await bcrypt.compare(code, record.code_hash);
+  if (!matches) {
+    const attempts = await verificationCodeModel.incrementAttempts(record.id);
+    if (attempts >= env.email.otpMaxAttempts) {
+      await verificationCodeModel.consume(record.id);
+      throw ApiError.badRequest(messages.tooMany);
+    }
+    throw ApiError.badRequest(messages.incorrect);
+  }
+
+  await verificationCodeModel.consume(record.id);
+};
+
+const register = async (payload) => {
   const existing = await userModel.findByEmail(payload.email);
-  if (existing) throw ApiError.conflict('An account with this email already exists');
+  if (existing) {
+    if (!existing.email_verified_at) {
+      throw ApiError.conflict(
+        'An account with this email already exists. Sign in to verify your email',
+      );
+    }
+    throw ApiError.conflict('An account with this email already exists');
+  }
 
   const role = payload.role === 'owner' ? 'owner' : 'customer';
   const passwordHash = await bcrypt.hash(payload.password, env.bcryptSaltRounds);
@@ -67,8 +221,8 @@ const register = async (payload, context = {}) => {
     preferredLanguage: payload.preferredLanguage || env.defaultLanguage,
   });
 
-  const tokens = await issueTokens(user, context);
-  return { user: sanitizeUser(user), tokens };
+  // No tokens yet: the account signs in after the email code is verified.
+  return sendVerificationCode(user);
 };
 
 const login = async ({ email, password }, context = {}) => {
@@ -80,10 +234,87 @@ const login = async ({ email, password }, context = {}) => {
   if (user.status !== 'active') {
     throw ApiError.forbidden('This account has been suspended. Please contact support');
   }
+  if (!user.email_verified_at) {
+    throw ApiError.forbidden(
+      'Please verify your email first. Enter the 6-digit code we sent to your email.',
+      'EMAIL_NOT_VERIFIED',
+    );
+  }
 
   await userModel.updateLastLogin(user.id);
   const tokens = await issueTokens(user, context);
   return { user: sanitizeUser(user), tokens };
+};
+
+const resendVerification = async ({ email }) => {
+  const user = await userModel.findByEmail(email);
+  if (!user) {
+    // Do not reveal whether an email is registered.
+    return { email, requiresVerification: true, expiresInMinutes: env.email.otpExpiresMinutes };
+  }
+  if (user.email_verified_at) {
+    throw ApiError.badRequest('This email is already verified. Please sign in.');
+  }
+  if (user.status !== 'active') {
+    throw ApiError.forbidden('This account has been suspended. Please contact support');
+  }
+
+  await assertResendCooldown(user.id, PURPOSE_VERIFY);
+
+  return sendVerificationCode(user);
+};
+
+const verifyEmail = async ({ email, code }, context = {}) => {
+  const user = await userModel.findByEmail(email);
+  if (!user) {
+    throw ApiError.badRequest('This verification code is invalid or has expired. Request a new code.');
+  }
+  if (user.email_verified_at) {
+    throw ApiError.badRequest('This email is already verified. Please sign in.');
+  }
+  if (user.status !== 'active') {
+    throw ApiError.forbidden('This account has been suspended. Please contact support');
+  }
+
+  await verifyCodeOrThrow(user.id, code, PURPOSE_VERIFY);
+  const verified = await userModel.markEmailVerified(user.id);
+  await userModel.updateLastLogin(user.id);
+  const tokens = await issueTokens(verified, context);
+  return { user: sanitizeUser(verified), tokens };
+};
+
+/**
+ * Send a 6-digit reset code when the email belongs to an active account.
+ * Unknown or suspended emails get the same generic reply so the endpoint
+ * does not reveal which emails are registered.
+ */
+const forgotPassword = async ({ email }) => {
+  const generic = {
+    email,
+    requiresReset: true,
+    expiresInMinutes: env.email.otpExpiresMinutes,
+  };
+  const user = await userModel.findByEmail(email);
+  if (!user || user.status !== 'active') return generic;
+
+  await assertResendCooldown(user.id, PURPOSE_RESET);
+  return sendPasswordResetCode(user);
+};
+
+const resetPassword = async ({ email, code, newPassword }) => {
+  const user = await userModel.findByEmail(email);
+  if (!user) throw ApiError.badRequest(OTP_MESSAGES[PURPOSE_RESET].invalidOrExpired);
+  if (user.status !== 'active') {
+    throw ApiError.forbidden('This account has been suspended. Please contact support');
+  }
+
+  await verifyCodeOrThrow(user.id, code, PURPOSE_RESET);
+
+  const passwordHash = await bcrypt.hash(newPassword, env.bcryptSaltRounds);
+  await userModel.updatePassword(user.id, passwordHash);
+  // Sign out every existing session after a password reset.
+  await tokenModel.revokeAllForUser(user.id);
+  return { email: user.email };
 };
 
 const refresh = async (refreshToken, context = {}) => {
@@ -139,6 +370,10 @@ const changePassword = async (userId, { currentPassword, newPassword }) => {
 module.exports = {
   register,
   login,
+  verifyEmail,
+  resendVerification,
+  forgotPassword,
+  resetPassword,
   refresh,
   logout,
   changePassword,

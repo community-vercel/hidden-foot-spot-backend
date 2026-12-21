@@ -11,6 +11,34 @@ const router = express.Router();
 
 router.post('/register', authLimiter, authValidation.register, validate, authController.register);
 router.post('/login', authLimiter, authValidation.login, validate, authController.login);
+router.post(
+  '/verify-email',
+  authLimiter,
+  authValidation.verifyEmail,
+  validate,
+  authController.verifyEmail,
+);
+router.post(
+  '/resend-verification',
+  authLimiter,
+  authValidation.resendVerification,
+  validate,
+  authController.resendVerification,
+);
+router.post(
+  '/forgot-password',
+  authLimiter,
+  authValidation.forgotPassword,
+  validate,
+  authController.forgotPassword,
+);
+router.post(
+  '/reset-password',
+  authLimiter,
+  authValidation.resetPassword,
+  validate,
+  authController.resetPassword,
+);
 router.post('/refresh', authLimiter, authValidation.refresh, validate, authController.refresh);
 router.post('/logout', optionalAuth, authController.logout);
 

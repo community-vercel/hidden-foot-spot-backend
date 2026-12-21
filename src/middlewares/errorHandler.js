@@ -49,6 +49,7 @@ const errorHandler = (error, req, res, next) => {
     success: false,
     message: env.isProduction && statusCode >= 500 ? 'Internal server error' : message,
   };
+  if (error.appCode) payload.code = error.appCode;
   if (details) payload.errors = details;
   if (!env.isProduction && statusCode >= 500) payload.stack = error.stack;
 

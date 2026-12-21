@@ -5,7 +5,7 @@ const { buildUpdate } = require('../utils/queryBuilder');
 
 const PUBLIC_FIELDS = `
   id, email, full_name, phone, role, status, preferred_language,
-  avatar_url, last_login_at, created_at, updated_at
+  avatar_url, email_verified_at, last_login_at, created_at, updated_at
 `;
 
 const create = async ({
@@ -65,6 +65,16 @@ const updatePassword = async (id, passwordHash) => {
 
 const updateLastLogin = async (id) => {
   await query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [id]);
+};
+
+const markEmailVerified = async (id) => {
+  const { rows } = await query(
+    `UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW())
+     WHERE id = $1
+     RETURNING ${PUBLIC_FIELDS}`,
+    [id],
+  );
+  return rows[0] || null;
 };
 
 const updateStatus = async (id, status) => {
@@ -159,6 +169,7 @@ module.exports = {
   updateProfile,
   updatePassword,
   updateLastLogin,
+  markEmailVerified,
   updateStatus,
   updateRole,
   remove,

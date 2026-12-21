@@ -7,11 +7,43 @@ const { success, created } = require('../utils/response');
 const ApiError = require('../utils/ApiError');
 
 const register = asyncHandler(async (req, res) => {
-  const result = await authService.register(req.body, {
+  const result = await authService.register(req.body);
+  return created(
+    res,
+    result,
+    'Account created. Enter the 6-digit code we sent to your email.',
+  );
+});
+
+const verifyEmail = asyncHandler(async (req, res) => {
+  const result = await authService.verifyEmail(req.body, {
     userAgent: req.headers['user-agent'] || null,
     ipAddress: req.ip,
   });
-  return created(res, result, 'Account created successfully');
+  return success(res, result, 'Email verified. You are now signed in.');
+});
+
+const resendVerification = asyncHandler(async (req, res) => {
+  const result = await authService.resendVerification(req.body);
+  return success(res, result, 'A new verification code has been sent.');
+});
+
+const forgotPassword = asyncHandler(async (req, res) => {
+  const result = await authService.forgotPassword(req.body);
+  return success(
+    res,
+    result,
+    'If this email is registered, we sent a 6-digit code to reset the password.',
+  );
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+  const result = await authService.resetPassword(req.body);
+  return success(
+    res,
+    result,
+    'Password reset. Sign in with your new password.',
+  );
 });
 
 const login = asyncHandler(async (req, res) => {
@@ -79,4 +111,17 @@ const deleteMe = asyncHandler(async (req, res) => {
   return success(res, null, 'Account deleted successfully');
 });
 
-module.exports = { register, login, refresh, logout, me, updateMe, changePassword, deleteMe };
+module.exports = {
+  register,
+  verifyEmail,
+  resendVerification,
+  forgotPassword,
+  resetPassword,
+  login,
+  refresh,
+  logout,
+  me,
+  updateMe,
+  changePassword,
+  deleteMe,
+};

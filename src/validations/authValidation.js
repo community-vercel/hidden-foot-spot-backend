@@ -26,6 +26,36 @@ const refresh = [
   body('refreshToken').isString().notEmpty().withMessage('refreshToken is required'),
 ];
 
+const verifyEmail = [
+  body('email').isEmail().withMessage('A valid email is required').normalizeEmail(),
+  body('code')
+    .isString()
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('Enter the 6-digit code'),
+];
+
+const resendVerification = [
+  body('email').isEmail().withMessage('A valid email is required').normalizeEmail(),
+];
+
+const forgotPassword = [
+  body('email').isEmail().withMessage('A valid email is required').normalizeEmail(),
+];
+
+const resetPassword = [
+  body('email').isEmail().withMessage('A valid email is required').normalizeEmail(),
+  body('code')
+    .isString()
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('Enter the 6-digit code'),
+  body('newPassword')
+    .isString()
+    .isLength({ min: 8, max: 72 })
+    .withMessage('New password must be 8-72 characters'),
+];
+
 const updateProfile = [
   body('fullName').optional().trim().isLength({ min: 2, max: 150 }),
   body('phone').optional({ values: 'falsy' }).isLength({ max: 40 }),
@@ -50,6 +80,10 @@ module.exports = {
   register,
   login,
   refresh,
+  verifyEmail,
+  resendVerification,
+  forgotPassword,
+  resetPassword,
   updateProfile,
   changePassword,
   cuisinePreferences,
