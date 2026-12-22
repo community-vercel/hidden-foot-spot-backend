@@ -80,7 +80,11 @@ const env = {
     secure: toBool(process.env.SMTP_SECURE, false),
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
-    from: process.env.EMAIL_FROM || 'Hidden Food Spots <no-reply@hiddenfoodspots.com>',
+    from: (() => {
+      const value = (process.env.SMTP_FROM || process.env.EMAIL_FROM || '').trim();
+      if (!value) return 'Hidden Food Spots <no-reply@hiddenfoodspots.com>';
+      return value.includes('<') ? value : `Hidden Food Spots <${value}>`;
+    })(),
     // 4 = IPv4 only, 6 = IPv6 only, 0 = let the system choose. Some servers
     // have an IPv6 address that cannot reach the internet, so connections
     // time out when the SMTP host resolves to IPv6 first.
