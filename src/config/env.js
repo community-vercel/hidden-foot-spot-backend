@@ -89,6 +89,10 @@ const env = {
     greetingTimeoutMs: toInt(process.env.SMTP_GREETING_TIMEOUT_MS, 10000),
     socketTimeoutMs: toInt(process.env.SMTP_SOCKET_TIMEOUT_MS, 20000),
     rejectUnauthorized: toBool(process.env.SMTP_TLS_REJECT_UNAUTHORIZED, true),
+    // When set, email is sent through Brevo's HTTPS API (port 443) instead of
+    // SMTP. This works on hosts that block outgoing SMTP ports, such as
+    // DigitalOcean Droplets.
+    brevoApiKey: process.env.BREVO_API_KEY || '',
     otpExpiresMinutes: toInt(process.env.EMAIL_OTP_EXPIRES_MINUTES, 10),
     otpResendSeconds: toInt(process.env.EMAIL_OTP_RESEND_SECONDS, 60),
     otpMaxAttempts: toInt(process.env.EMAIL_OTP_MAX_ATTEMPTS, 5),
