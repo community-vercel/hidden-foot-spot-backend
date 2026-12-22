@@ -93,6 +93,7 @@ const env = {
     greetingTimeoutMs: toInt(process.env.SMTP_GREETING_TIMEOUT_MS, 10000),
     socketTimeoutMs: toInt(process.env.SMTP_SOCKET_TIMEOUT_MS, 20000),
     rejectUnauthorized: toBool(process.env.SMTP_TLS_REJECT_UNAUTHORIZED, true),
+    debug: toBool(process.env.SMTP_DEBUG, false),
     otpExpiresMinutes: toInt(process.env.EMAIL_OTP_EXPIRES_MINUTES, 10),
     otpResendSeconds: toInt(process.env.EMAIL_OTP_RESEND_SECONDS, 60),
     otpMaxAttempts: toInt(process.env.EMAIL_OTP_MAX_ATTEMPTS, 5),

@@ -142,7 +142,7 @@ const sendCodeEmail = async (user, purpose) => {
   try {
     result = await emailService.sendEmail({ to: user.email, subject: copy.subject, text, html });
   } catch (error) {
-    console.error(`[auth] ${purpose} email failed:`, error.message);
+    console.error(`[auth] ${purpose} email failed code=${error.code || 'none'}:`, error.message);
     throw ApiError.serviceUnavailable(copy.failed);
   }
 

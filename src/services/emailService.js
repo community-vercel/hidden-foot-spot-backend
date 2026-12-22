@@ -22,6 +22,8 @@ const getTransporter = () => {
       greetingTimeout: env.email.greetingTimeoutMs,
       socketTimeout: env.email.socketTimeoutMs,
       tls: { rejectUnauthorized: env.email.rejectUnauthorized },
+      logger: env.email.debug ? console : false,
+      debug: env.email.debug,
     });
   }
   return transporter;
@@ -42,8 +44,12 @@ const sendEmail = async ({ to, subject, text, html }) => {
   }
 
   const transport = getTransporter();
+  console.log(
+    `[email] sending to=${to} from=${env.email.from} host=${env.email.host} port=${env.email.port} secure=${env.email.secure}`,
+  );
   try {
-    await transport.sendMail({ from: env.email.from, to, subject, text, html });
+    const info = await transport.sendMail({ from: env.email.from, to, subject, text, html });
+    console.log(`[email] sent messageId=${info.messageId || 'none'} response=${info.response || ''}`);
   } catch (error) {
     console.error(
       `[email] send failed host=${env.email.host} port=${env.email.port} secure=${env.email.secure} family=${env.email.family} code=${error.code || 'none'} message=${error.message}`,
