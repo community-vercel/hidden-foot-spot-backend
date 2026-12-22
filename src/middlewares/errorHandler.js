@@ -45,13 +45,13 @@ const errorHandler = (error, req, res, next) => {
     console.error('[error]', error);
   }
 
+  // Never send stack traces or raw server errors to the client.
   const payload = {
     success: false,
-    message: env.isProduction && statusCode >= 500 ? 'Internal server error' : message,
+    message: statusCode >= 500 && !error.isOperational ? 'Internal server error' : message,
   };
   if (error.appCode) payload.code = error.appCode;
   if (details) payload.errors = details;
-  if (!env.isProduction && statusCode >= 500) payload.stack = error.stack;
 
   return res.status(statusCode).json(payload);
 };
