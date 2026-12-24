@@ -54,6 +54,13 @@ const env = {
       .filter(Boolean),
   },
   googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || '',
+  geminiApiKey: process.env.GOOGLE_GEMINI_API_KEY || '',
+  youtubeDataApiKey: process.env.YOUTUBE_DATA_API_KEY || '',
+  openaiApiKey: process.env.OPENAI_API_KEY || '',
+  scout: {
+    maxVenues: toInt(process.env.SCOUT_MAX_VENUES, 50),
+    defaultReviewLanguage: process.env.SCOUT_DEFAULT_REVIEW_LANGUAGE || 'en',
+  },
 
   uploads: {
     dir: process.env.UPLOAD_DIR || 'uploads',

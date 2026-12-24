@@ -5,6 +5,7 @@ const adminController = require('../controllers/adminController');
 const userController = require('../controllers/userController');
 const cuisineController = require('../controllers/cuisineController');
 const eventController = require('../controllers/eventController');
+const autoScoutController = require('../controllers/autoScoutController');
 const reservationController = require('../controllers/reservationController');
 const translationController = require('../controllers/translationController');
 const adminValidation = require('../validations/adminValidation');
@@ -233,5 +234,23 @@ router.delete(
   validate,
   translationController.deleteTranslation,
 );
+
+// ---------------------------------------------------------------------------
+// Auto-Scout / Restaurant Discovery
+// ---------------------------------------------------------------------------
+router.get('/scout/countries', autoScoutController.listCountries);
+router.get('/scout/provinces/:countryId', autoScoutController.listProvinces);
+router.get('/scout/cities/:provinceId', autoScoutController.listCities);
+router.get('/scout/neighborhoods/:cityId', autoScoutController.listNeighborhoods);
+router.post('/scout/neighborhoods/suggest', autoScoutController.suggestNeighborhood);
+router.post('/scout/jobs', autoScoutController.startScout);
+router.get('/scout/jobs', autoScoutController.listJobs);
+router.get('/scout/jobs/:id', autoScoutController.getJobStatus);
+router.get('/scout/candidates', autoScoutController.listCandidates);
+router.get('/scout/candidates/:id', autoScoutController.getCandidate);
+router.patch('/scout/candidates/:id', autoScoutController.updateCandidate);
+router.post('/scout/candidates/:id/archive', autoScoutController.archiveCandidate);
+router.post('/scout/candidates/:id/restore', autoScoutController.restoreCandidate);
+router.post('/scout/candidates/import', autoScoutController.importCandidates);
 
 module.exports = router;
