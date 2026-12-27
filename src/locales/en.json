@@ -614,5 +614,22 @@
   "privacy.s9Body": "We may update this policy as the service changes. When we make important changes, we will update the date at the top of this page. Please review it from time to time.",
   "privacy.s10Title": "10. Contact",
   "privacy.s10Body": "If you have questions about this privacy policy or your personal data, contact us at info@hiddenfoodspots.com or through our contact page.",
-  "privacy.footer": "Contact us if you have any questions about this policy."
+  "privacy.footer": "Contact us if you have any questions about this policy.",
+  "push.channelName": "Booking alerts",
+  "push.channelDescription": "New bookings and booking status changes",
+  "push.channelDescriptionShort": "Restaurant and booking updates",
+  "restaurant.featured": "Featured",
+  "restaurant.reviewsCount": "{count} reviews",
+  "restaurant.noReviews": "No reviews yet",
+  "restaurant.guestReviewer": "Guest",
+  "dish.signature": "Signature",
+  "dish.vegetarian": "Vegetarian",
+  "dish.vegan": "Vegan",
+  "dish.glutenFree": "Gluten-free",
+  "dish.nutFree": "Nut-free",
+  "owner.priceVnd": "Price (VND)",
+  "owner.facebookUrl": "Facebook URL",
+  "owner.instagramUrl": "Instagram URL",
+  "owner.tiktokUrl": "TikTok URL",
+  "errors.uploadFailed": "Upload failed. Try again."
 }
