@@ -510,5 +510,14 @@
   "privacy.s9Body": "We kunnen dit beleid bijwerken naarmate de dienstverlening verandert. Wanneer we belangrijke wijzigingen aanbrengen, zullen we de datum bovenaan deze pagina bijwerken. Bekijk dit beleid daarom regelmatig.",
   "privacy.s10Title": "10. Contact",
   "privacy.s10Body": "Heeft u vragen over dit privacybeleid of uw persoonsgegevens? Neem dan contact met ons op via info@hiddenfoodspots.com of via onze contactpagina.",
-  "privacy.footer": "Neem contact met ons op als u vragen heeft over dit beleid."
+  "privacy.footer": "Neem contact met ons op als u vragen heeft over dit beleid.",
+  "mobileApp.eyebrow": "Mobiele app",
+  "mobileApp.title": "Download de Hidden Food Spots-app",
+  "mobileApp.body": "Vind verborgen plekjes, bewaar favorieten en reserveer tafels op je telefoon. De app komt binnenkort naar iOS en Android.",
+  "mobileApp.iosSmall": "Download in de",
+  "mobileApp.iosStore": "App Store",
+  "mobileApp.iosLabel": "Download de app via de App Store",
+  "mobileApp.androidSmall": "APK ophalen",
+  "mobileApp.androidStore": "APK-versie",
+  "mobileApp.androidLabel": "APK-versie downloaden"
 }

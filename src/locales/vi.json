@@ -510,5 +510,14 @@
   "privacy.s9Body": "Chúng tôi có thể cập nhật chính sách này khi dịch vụ thay đổi. Khi có những thay đổi quan trọng, chúng tôi sẽ cập nhật ngày tháng ở đầu trang này. Vui lòng xem lại định kỳ.",
   "privacy.s10Title": "10. Liên hệ",
   "privacy.s10Body": "Nếu bạn có thắc mắc về chính sách bảo mật này hoặc dữ liệu cá nhân của bạn, vui lòng liên hệ với chúng tôi qua địa chỉ info@hiddenfoodspots.com hoặc qua trang liên hệ của chúng tôi.",
-  "privacy.footer": "Vui lòng liên hệ với chúng tôi nếu bạn có bất kỳ thắc mắc nào về chính sách này."
+  "privacy.footer": "Vui lòng liên hệ với chúng tôi nếu bạn có bất kỳ thắc mắc nào về chính sách này.",
+  "mobileApp.eyebrow": "Ứng dụng di động",
+  "mobileApp.title": "Tải ứng dụng Hidden Food Spots",
+  "mobileApp.body": "Tìm những quán ăn ẩn mình, lưu yêu thích và đặt bàn trên điện thoại. Ứng dụng sẽ sớm có trên iOS và Android.",
+  "mobileApp.iosSmall": "Tải trên",
+  "mobileApp.iosStore": "App Store",
+  "mobileApp.iosLabel": "Tải ứng dụng trên App Store",
+  "mobileApp.androidSmall": "Tải APK",
+  "mobileApp.androidStore": "Bản APK",
+  "mobileApp.androidLabel": "Tải bản APK"
 }

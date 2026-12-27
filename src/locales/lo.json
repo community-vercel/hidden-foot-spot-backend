@@ -510,5 +510,14 @@
   "privacy.s9Body": "ພວກເຮົາອາດຈະອັບເດດນະໂຍບາຍນີ້ເມື່ອການບໍລິການມີການປ່ຽນແປງ. ເມື່ອພວກເຮົາເຮັດການປ່ຽນແປງທີ່ສຳຄັນ, ພວກເຮົາຈະອັບເດດວັນທີຢູ່ເທິງສຸດຂອງໜ້ານີ້. ກະລຸນາທົບທວນມັນເປັນໄລຍະໆ.",
   "privacy.s10Title": "10. ຕິດຕໍ່",
   "privacy.s10Body": "ຖ້າທ່ານມີຄຳຖາມກ່ຽວກັບນະໂຍບາຍຄວາມເປັນສ່ວນຕົວນີ້ ຫຼື ຂໍ້ມູນສ່ວນຕົວຂອງທ່ານ, ກະລຸນາຕິດຕໍ່ພວກເຮົາໄດ້ທີ່ info@hiddenfoodspots.com ຫຼື ຜ່ານໜ້າຕິດຕໍ່ຂອງພວກເຮົາ.",
-  "privacy.footer": "ຕິດຕໍ່ພວກເຮົາຖ້າທ່ານມີຄໍາຖາມໃດໆກ່ຽວກັບນະໂຍບາຍນີ້."
+  "privacy.footer": "ຕິດຕໍ່ພວກເຮົາຖ້າທ່ານມີຄໍາຖາມໃດໆກ່ຽວກັບນະໂຍບາຍນີ້.",
+  "mobileApp.eyebrow": "ແອັບມືຖື",
+  "mobileApp.title": "ດາວໂຫລດແອັບ Hidden Food Spots",
+  "mobileApp.body": "ຊອກຫາຮ້ານອາຫານທີ່ເຊື່ອງຢູ່, ບັນທຶກຮ້ານທີ່ມັກ ແລະ ຈອງໂຕະໃນໂທລະສັບຂອງທ່ານ. ແອັບຈະມາໃນ iOS ແລະ Android ໃນໄວໆນີ້.",
+  "mobileApp.iosSmall": "ດາວໂຫລດຢູ່",
+  "mobileApp.iosStore": "App Store",
+  "mobileApp.iosLabel": "ດາວໂຫລດແອັບໃນ App Store",
+  "mobileApp.androidSmall": "ຮັບ APK",
+  "mobileApp.androidStore": "APK Release",
+  "mobileApp.androidLabel": "ດາວໂຫລດ APK"
 }

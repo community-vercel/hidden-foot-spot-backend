@@ -631,5 +631,14 @@
   "owner.facebookUrl": "Facebook URL",
   "owner.instagramUrl": "Instagram URL",
   "owner.tiktokUrl": "TikTok URL",
-  "errors.uploadFailed": "Upload failed. Try again."
+  "errors.uploadFailed": "Upload failed. Try again.",
+  "mobileApp.eyebrow": "Mobile app",
+  "mobileApp.title": "Get the Hidden Food Spots app",
+  "mobileApp.body": "Find hidden spots, save favorites and book tables on your phone. The app is coming soon to iOS and Android.",
+  "mobileApp.iosSmall": "Download on the",
+  "mobileApp.iosStore": "App Store",
+  "mobileApp.iosLabel": "Download the app on the App Store",
+  "mobileApp.androidSmall": "Get APK",
+  "mobileApp.androidStore": "APK Release",
+  "mobileApp.androidLabel": "Download APK release"
 }

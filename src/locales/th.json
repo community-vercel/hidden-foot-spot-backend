@@ -510,5 +510,14 @@
   "privacy.s9Body": "เราอาจปรับปรุงนโยบายนี้เมื่อบริการมีการเปลี่ยนแปลง เมื่อเราทำการเปลี่ยนแปลงที่สำคัญ เราจะอัปเดตวันที่ที่ด้านบนของหน้านี้ โปรดตรวจสอบเป็นระยะ",
   "privacy.s10Title": "10. ติดต่อ",
   "privacy.s10Body": "หากคุณมีข้อสงสัยเกี่ยวกับนโยบายความเป็นส่วนตัวนี้หรือข้อมูลส่วนบุคคลของคุณ โปรดติดต่อเราได้ที่ info@hiddenfoodspots.com หรือผ่านทางหน้าติดต่อของเรา",
-  "privacy.footer": "โปรดติดต่อเราหากคุณมีคำถามใด ๆ เกี่ยวกับนโยบายนี้"
+  "privacy.footer": "โปรดติดต่อเราหากคุณมีคำถามใด ๆ เกี่ยวกับนโยบายนี้",
+  "mobileApp.eyebrow": "แอปมือถือ",
+  "mobileApp.title": "ดาวน์โหลดแอป Hidden Food Spots",
+  "mobileApp.body": "ค้นพบร้านลับ บันทึกร้านโปรด และจองโต๊ะได้บนโทรศัพท์ของคุณ แอปจะเปิดให้ใช้บน iOS และ Android เร็ว ๆ นี้",
+  "mobileApp.iosSmall": "ดาวน์โหลดบน",
+  "mobileApp.iosStore": "App Store",
+  "mobileApp.iosLabel": "ดาวน์โหลดแอปบน App Store",
+  "mobileApp.androidSmall": "รับ APK",
+  "mobileApp.androidStore": "เผยแพร่ APK",
+  "mobileApp.androidLabel": "ดาวน์โหลด APK"
 }

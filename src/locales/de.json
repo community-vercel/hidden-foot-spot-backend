@@ -510,5 +510,14 @@
   "privacy.s9Body": "Diese Richtlinie kann sich ändern, wenn sich der Service ändert. Bei wichtigen Änderungen aktualisieren wir das Datum oben auf dieser Seite. Bitte überprüfen Sie diese Richtlinie regelmäßig.",
   "privacy.s10Title": "10. Kontakt",
   "privacy.s10Body": "Wenn Sie Fragen zu dieser Datenschutzerklärung oder Ihren persönlichen Daten haben, kontaktieren Sie uns unter info@hiddenfoodspots.com oder über unsere Kontaktseite.",
-  "privacy.footer": "Kontaktieren Sie uns, wenn Sie Fragen zu dieser Richtlinie haben."
+  "privacy.footer": "Kontaktieren Sie uns, wenn Sie Fragen zu dieser Richtlinie haben.",
+  "mobileApp.eyebrow": "Mobile App",
+  "mobileApp.title": "Lade die Hidden Food Spots App herunter",
+  "mobileApp.body": "Finde versteckte Orte, speichere Favoriten und reserviere Tische auf deinem Handy. Die App kommt bald für iOS und Android.",
+  "mobileApp.iosSmall": "Laden im",
+  "mobileApp.iosStore": "App Store",
+  "mobileApp.iosLabel": "App im App Store herunterladen",
+  "mobileApp.androidSmall": "APK holen",
+  "mobileApp.androidStore": "APK-Version",
+  "mobileApp.androidLabel": "APK-Version herunterladen"
 }
