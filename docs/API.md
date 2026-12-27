@@ -71,7 +71,7 @@ to any public endpoint to localize content fields.
 | `POST /favorites/:restaurantId` | customer | Add favorite |
 | `DELETE /favorites/:restaurantId` | customer | Remove favorite |
 | `GET /favorites` | customer | My favorites |
-| `POST /uploads/image` | auth | Upload an image → `{ url }` |
+| `POST /uploads` | auth (customer/owner/admin) | Multipart, field `images` (max 10, 5MB each). Returns `{ files: [{ url, absolute_url, filename, size, mimetype }] }` |
 
 ## Owner portal (`/owner`, role `owner`)
 
@@ -160,6 +160,8 @@ that saved form without the access code.
 | `GET /onboarding/drafts/:token` | resume token | Returns `{ email, data, status, updated_at }` for the saved draft |
 | `PATCH /onboarding/drafts/:token` | resume token | Body `{ email?, data? }`. Updates the saved draft |
 | `POST /onboarding/drafts/:token/send-link` | resume token | Sends the resume-link email again |
+| `POST /onboarding/uploads` | onboarding access | Upload images (field `images`). Same response as `POST /uploads` |
+| `POST /onboarding/drafts/:token/uploads` | resume token | Upload images for a saved draft (field `images`) |
 
 Configuration: `ONBOARDING_ACCESS_CODE`, `ONBOARDING_FORM_URL`,
 `ONBOARDING_SESSION_EXPIRES_IN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,

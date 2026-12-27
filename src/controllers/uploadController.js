@@ -6,12 +6,12 @@ const { created } = require('../utils/response');
 const { publicUrlFor } = require('../middlewares/upload');
 const ApiError = require('../utils/ApiError');
 
-const uploadImages = asyncHandler(async (req, res) => {
+const buildUploadedFiles = (req) => {
   if (!req.files || req.files.length === 0) {
     throw ApiError.badRequest('Upload at least one image using the "images" field');
   }
 
-  const files = req.files.map((file) => {
+  return req.files.map((file) => {
     const relativeUrl = publicUrlFor(file);
     return {
       url: relativeUrl,
@@ -21,8 +21,11 @@ const uploadImages = asyncHandler(async (req, res) => {
       mimetype: file.mimetype,
     };
   });
+};
 
+const uploadImages = asyncHandler(async (req, res) => {
+  const files = buildUploadedFiles(req);
   return created(res, { files }, 'Images uploaded successfully');
 });
 
-module.exports = { uploadImages };
+module.exports = { uploadImages, buildUploadedFiles };

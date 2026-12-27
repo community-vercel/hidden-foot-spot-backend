@@ -2,10 +2,12 @@
 
 const express = require('express');
 const onboardingController = require('../controllers/onboardingController');
+const uploadController = require('../controllers/uploadController');
 const onboardingValidation = require('../validations/onboardingValidation');
 const validate = require('../middlewares/validate');
 const { requireOnboardingAccess } = require('../middlewares/onboardingAuth');
 const { onboardingCodeLimiter, onboardingLimiter } = require('../middlewares/rateLimiters');
+const { upload } = require('../middlewares/upload');
 
 const router = express.Router();
 
@@ -24,6 +26,23 @@ router.post(
   onboardingValidation.createDraft,
   validate,
   onboardingController.createDraft,
+);
+
+router.post(
+  '/uploads',
+  onboardingLimiter,
+  requireOnboardingAccess,
+  upload.array('images', 10),
+  uploadController.uploadImages,
+);
+
+router.post(
+  '/drafts/:token/uploads',
+  onboardingLimiter,
+  onboardingValidation.tokenParam,
+  validate,
+  upload.array('images', 10),
+  onboardingController.uploadDraftImage,
 );
 
 router.get(

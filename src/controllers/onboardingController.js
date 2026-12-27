@@ -1,6 +1,7 @@
 'use strict';
 
 const onboardingService = require('../services/onboardingService');
+const uploadController = require('./uploadController');
 const asyncHandler = require('../utils/asyncHandler');
 const { success, created } = require('../utils/response');
 
@@ -43,4 +44,10 @@ const resendLink = asyncHandler(async (req, res) => {
   return success(res, result, message);
 });
 
-module.exports = { verifyCode, createDraft, getDraft, updateDraft, resendLink };
+const uploadDraftImage = asyncHandler(async (req, res) => {
+  await onboardingService.getDraftByToken(req.params.token);
+  const files = uploadController.buildUploadedFiles(req);
+  return created(res, { files }, 'Images uploaded successfully');
+});
+
+module.exports = { verifyCode, createDraft, getDraft, updateDraft, resendLink, uploadDraftImage };
