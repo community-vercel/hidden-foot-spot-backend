@@ -233,6 +233,78 @@ const getPlatformStats = async () => {
 };
 
 // ---------------------------------------------------------------------------
+// Dashboard analytics (charts)
+// ---------------------------------------------------------------------------
+const getDashboardAnalytics = async () => {
+  const daily = await query(`
+    WITH days AS (
+      SELECT generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, INTERVAL '1 day')::date AS day
+    )
+    SELECT
+      to_char(d.day, 'YYYY-MM-DD') AS date,
+      (SELECT COUNT(*)::int FROM reservations r WHERE r.created_at::date = d.day) AS reservations,
+      (SELECT COUNT(*)::int FROM event_bookings b WHERE b.created_at::date = d.day) AS bookings,
+      (SELECT COALESCE(SUM(b.total_amount), 0)::numeric(12, 2)
+         FROM event_bookings b WHERE b.created_at::date = d.day AND b.status = 'confirmed') AS revenue,
+      (SELECT COUNT(*)::int FROM users u WHERE u.created_at::date = d.day) AS new_users,
+      (SELECT COUNT(*)::int FROM reports rp WHERE rp.created_at::date = d.day) AS reports
+    FROM days d
+    ORDER BY d.day ASC
+  `);
+
+  const monthlyRevenue = await query(`
+    WITH months AS (
+      SELECT generate_series(
+        date_trunc('month', CURRENT_DATE) - INTERVAL '5 months',
+        date_trunc('month', CURRENT_DATE),
+        INTERVAL '1 month'
+      ) AS month
+    )
+    SELECT
+      to_char(m.month, 'YYYY-MM') AS month,
+      COALESCE(SUM(b.total_amount), 0)::numeric(12, 2) AS revenue,
+      COUNT(b.id)::int AS bookings
+    FROM months m
+    LEFT JOIN event_bookings b
+      ON date_trunc('month', b.created_at) = m.month AND b.status = 'confirmed'
+    GROUP BY m.month
+    ORDER BY m.month ASC
+  `);
+
+  const reportsByStatus = await query(`
+    SELECT status, COUNT(*)::int AS count FROM reports GROUP BY status ORDER BY count DESC
+  `);
+
+  const reportsByEntity = await query(`
+    SELECT entity_type, COUNT(*)::int AS count FROM reports
+    GROUP BY entity_type ORDER BY count DESC
+  `);
+
+  const reportsByReason = await query(`
+    SELECT reason, COUNT(*)::int AS count FROM reports
+    GROUP BY reason ORDER BY count DESC LIMIT 6
+  `);
+
+  const reservationsByStatus = await query(`
+    SELECT status, COUNT(*)::int AS count FROM reservations GROUP BY status ORDER BY count DESC
+  `);
+
+  const bookingsByStatus = await query(`
+    SELECT status, COUNT(*)::int AS count FROM event_bookings GROUP BY status ORDER BY count DESC
+  `);
+
+  return {
+    daily: daily.rows,
+    monthly_revenue: monthlyRevenue.rows,
+    reports_by_status: reportsByStatus.rows,
+    reports_by_entity: reportsByEntity.rows,
+    reports_by_reason: reportsByReason.rows,
+    reservations_by_status: reservationsByStatus.rows,
+    bookings_by_status: bookingsByStatus.rows,
+  };
+};
+
+// ---------------------------------------------------------------------------
 // Admin audit trail
 // ---------------------------------------------------------------------------
 const logAdminAction = async ({ actorId, action, entityType, entityId, metadata = {} }) => {
@@ -273,6 +345,7 @@ module.exports = {
   listReports,
   updateReport,
   getPlatformStats,
+  getDashboardAnalytics,
   logAdminAction,
   listAuditLogs,
 };

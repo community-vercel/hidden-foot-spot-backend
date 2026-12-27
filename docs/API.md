@@ -116,6 +116,7 @@ to any public endpoint to localize content fields.
 | Method & path | Description |
 |---------------|-------------|
 | `GET /admin/stats` | Platform overview: users, restaurants by status, reservations, events, revenue, recent registrations/reservations |
+| `GET /admin/analytics` | Chart data: 30-day daily counts/revenue, 6-month revenue, reports by status/entity/reason, reservation and booking status counts |
 | `GET /admin/audit-logs` | Admin action audit trail |
 | `GET /admin/users` · `GET /admin/users/:id` | User management list/detail |
 | `PATCH /admin/users/:id/status` | Activate / suspend / delete user |

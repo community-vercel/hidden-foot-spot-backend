@@ -26,6 +26,7 @@ router.use(authenticate, authorize(ROLES.ADMIN));
 // Overview & audit
 // ---------------------------------------------------------------------------
 router.get('/stats', adminController.stats);
+router.get('/analytics', adminController.analytics);
 router.get('/audit-logs', paginationRules, validate, adminController.auditLogs);
 
 // ---------------------------------------------------------------------------

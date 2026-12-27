@@ -19,6 +19,11 @@ const stats = asyncHandler(async (req, res) => {
   return success(res, data);
 });
 
+const analytics = asyncHandler(async (req, res) => {
+  const data = await contentModel.getDashboardAnalytics();
+  return success(res, data);
+});
+
 const auditLogs = asyncHandler(async (req, res) => {
   const { page, limit, offset } = getPagination(req.query);
   const { logs, total } = await contentModel.listAuditLogs({ limit, offset });
@@ -392,6 +397,7 @@ const createCuisineSlug = async (name, provided) => provided || slugify(name);
 
 module.exports = {
   stats,
+  analytics,
   auditLogs,
   listRestaurants,
   getRestaurant,
