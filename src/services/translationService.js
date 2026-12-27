@@ -9,6 +9,17 @@ const { TRANSLATABLE_FIELDS } = require('../config/constants');
 
 const SOURCE_FIELDS = TRANSLATABLE_FIELDS;
 
+// Table that stores each translatable content type, plus the column used as a
+// human-readable label in the admin UI.
+const ENTITY_SOURCES = Object.freeze({
+  restaurant: { table: 'restaurants', labelField: 'name' },
+  cuisine: { table: 'cuisines', labelField: 'name' },
+  menu_category: { table: 'menu_categories', labelField: 'name' },
+  menu_item: { table: 'menu_items', labelField: 'name' },
+  event: { table: 'events', labelField: 'title' },
+  content_block: { table: 'content_blocks', labelField: 'title' },
+});
+
 const isConfigured = () => Boolean(env.translation.apiKey);
 
 const hashText = (text) => crypto.createHash('sha256').update(String(text)).digest('hex');
@@ -327,13 +338,151 @@ const getEntityFields = async ({ entityType, entityId }) => {
   return null;
 };
 
+/** List translatable content items for the admin picker (id + readable label). */
+const listEntities = async (entityType, { limit = 500 } = {}) => {
+  const source = ENTITY_SOURCES[entityType];
+  if (!source) throw ApiError.badRequest(`Entity type "${entityType}" is not translatable`);
+  const { query } = require('../config/database');
+  const { rows } = await query(
+    `SELECT id, ${source.labelField} AS label FROM ${source.table}
+     ORDER BY ${source.labelField} ASC NULLS LAST
+     LIMIT $1`,
+    [limit],
+  );
+  return rows.map((row) => ({ id: row.id, label: row.label || '' }));
+};
+
+/** Resolve readable labels for translation rows: Map('type:id' -> label). */
+const getEntityLabels = async (items) => {
+  const grouped = new Map();
+  for (const item of items || []) {
+    if (!item || !item.entity_id || !ENTITY_SOURCES[item.entity_type]) continue;
+    if (!grouped.has(item.entity_type)) grouped.set(item.entity_type, new Set());
+    grouped.get(item.entity_type).add(item.entity_id);
+  }
+  const labels = new Map();
+  if (!grouped.size) return labels;
+  const { query } = require('../config/database');
+  for (const [type, idSet] of grouped) {
+    const source = ENTITY_SOURCES[type];
+    const { rows } = await query(
+      `SELECT id, ${source.labelField} AS label FROM ${source.table} WHERE id = ANY($1::uuid[])`,
+      [[...idSet]],
+    );
+    for (const row of rows) labels.set(`${type}:${row.id}`, row.label || null);
+  }
+  return labels;
+};
+
+/**
+ * Translate every content item of one type (or all types) into the target
+ * locales. Existing fresh translations are reused unless `force` is true.
+ * No entity ID is needed; the server loads the source content itself.
+ */
+const translateAll = async ({ entityType = null, targetLocales = null, force = false, limit = 500 } = {}) => {
+  const types = entityType && entityType !== 'all' ? [entityType] : Object.keys(SOURCE_FIELDS);
+  for (const type of types) {
+    if (!SOURCE_FIELDS[type] || !ENTITY_SOURCES[type]) {
+      throw ApiError.badRequest(`Entity type "${type}" does not support translation`);
+    }
+  }
+  if (!isConfigured()) {
+    throw ApiError.serviceUnavailable(
+      'Google Cloud Translation is not configured. Set GOOGLE_TRANSLATE_API_KEY on the server.',
+    );
+  }
+
+  const locales = await resolveTargetLocales(targetLocales);
+  const summary = {
+    entity_types: types,
+    requested_locales: locales,
+    entities: 0,
+    translated: 0,
+    cached: 0,
+    failed: 0,
+    errors: [],
+  };
+  if (!locales.length) return summary;
+
+  const { query } = require('../config/database');
+
+  for (const type of types) {
+    const source = ENTITY_SOURCES[type];
+    const fields = SOURCE_FIELDS[type];
+    const columns = [...new Set(['id', source.labelField, ...fields])];
+    const { rows } = await query(
+      `SELECT ${columns.join(', ')} FROM ${source.table}
+       ORDER BY updated_at DESC NULLS LAST
+       LIMIT $1`,
+      [limit],
+    );
+    if (!rows.length) continue;
+    summary.entities += rows.length;
+
+    const ids = rows.map((row) => row.id);
+    for (const locale of locales) {
+      const existingRows = force ? [] : await translationModel.getRecords(type, ids, locale);
+      const existing = new Map(
+        existingRows.map((row) => [`${row.entity_id}:${row.field}`, row.source_hash]),
+      );
+
+      const tasks = [];
+      for (const row of rows) {
+        for (const field of fields) {
+          const raw = row[field];
+          const text = raw === null || raw === undefined ? '' : String(raw).trim();
+          if (!text) continue;
+          const sourceHash = hashText(text);
+          if (!force && existing.get(`${row.id}:${field}`) === sourceHash) {
+            summary.cached += 1;
+            continue;
+          }
+          tasks.push({ entityId: row.id, field, text, sourceHash });
+        }
+      }
+
+      for (let index = 0; index < tasks.length; index += 100) {
+        const batch = tasks.slice(index, index + 100);
+        try {
+          const outputs = await translateTexts(batch.map((task) => task.text), locale);
+          for (let i = 0; i < batch.length; i += 1) {
+            const task = batch[i];
+            const output = outputs[i];
+            if (!output) continue;
+            await translationModel.upsert({
+              entityType: type,
+              entityId: task.entityId,
+              field: task.field,
+              locale,
+              text: output,
+              sourceHash: task.sourceHash,
+              provider: 'google_cloud_translation',
+            });
+            summary.translated += 1;
+          }
+        } catch (error) {
+          summary.failed += batch.length;
+          if (summary.errors.length < 5) {
+            summary.errors.push({ entity_type: type, locale, message: error.message });
+          }
+        }
+      }
+    }
+  }
+
+  return summary;
+};
+
 module.exports = {
   isConfigured,
   translateText,
   translateTexts,
   translateEntity,
+  translateAll,
   ensureEntityTranslations,
   getEntityFields,
+  listEntities,
+  getEntityLabels,
   resolveTargetLocales,
   getActiveLocaleCodes,
   hashText,

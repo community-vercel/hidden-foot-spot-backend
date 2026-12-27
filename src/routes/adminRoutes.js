@@ -216,6 +216,18 @@ router.get(
   validate,
   translationController.getEntityTranslations,
 );
+router.get(
+  '/translations/entities/:entityType',
+  param('entityType').isIn(['restaurant', 'cuisine', 'menu_category', 'menu_item', 'event', 'content_block']),
+  validate,
+  translationController.listTranslatableEntities,
+);
+router.post(
+  '/translations/translate-all',
+  translationValidation.translateAll,
+  validate,
+  translationController.adminTranslateAll,
+);
 router.post(
   '/translations/translate',
   translationValidation.translateEntity,

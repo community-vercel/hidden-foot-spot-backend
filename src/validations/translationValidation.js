@@ -14,6 +14,13 @@ const translateEntity = [
   body('force').optional().isBoolean({ strict: true }).toBoolean(),
 ];
 
+const translateAll = [
+  body('entityType').optional({ values: 'falsy' }).isIn([...entityTypes, 'all']).withMessage('Unsupported entity type'),
+  body('locales').optional().isArray({ max: 20 }),
+  body('locales.*').isLength({ min: 2, max: 10 }),
+  body('force').optional().isBoolean({ strict: true }).toBoolean(),
+];
+
 const manualTranslation = [
   body('entityType').isIn(entityTypes).withMessage('Unsupported entity type'),
   body('entityId').isUUID(),
@@ -28,4 +35,4 @@ const listTranslations = [
   query('locale').optional({ values: 'falsy' }).isLength({ min: 2, max: 10 }),
 ];
 
-module.exports = { translateEntity, manualTranslation, listTranslations };
+module.exports = { translateEntity, translateAll, manualTranslation, listTranslations };

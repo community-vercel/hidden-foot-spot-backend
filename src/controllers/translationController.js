@@ -119,6 +119,21 @@ const adminTranslate = asyncHandler(async (req, res) => {
   return success(res, result, 'Translation completed');
 });
 
+const listTranslatableEntities = asyncHandler(async (req, res) => {
+  const entities = await translationService.listEntities(req.params.entityType);
+  return success(res, entities);
+});
+
+const adminTranslateAll = asyncHandler(async (req, res) => {
+  const { entityType, locales, force } = req.body;
+  const result = await translationService.translateAll({
+    entityType: entityType && entityType !== 'all' ? entityType : null,
+    targetLocales: locales,
+    force,
+  });
+  return success(res, result, 'Translation completed');
+});
+
 const setManualTranslation = asyncHandler(async (req, res) => {
   const { entityType, entityId, field, locale, text } = req.body;
 
@@ -154,7 +169,12 @@ const listTranslations = asyncHandler(async (req, res) => {
     limit,
     offset,
   });
-  return success(res, translations, 'OK', 200, {
+  const labels = await translationService.getEntityLabels(translations);
+  const rows = translations.map((row) => ({
+    ...row,
+    entity_label: labels.get(`${row.entity_type}:${row.entity_id}`) || null,
+  }));
+  return success(res, rows, 'OK', 200, {
     pagination: buildPagination({ page, limit, total }),
   });
 });
@@ -190,6 +210,8 @@ module.exports = {
   translateOwnedEntity,
   getOwnedTranslations,
   adminTranslate,
+  adminTranslateAll,
+  listTranslatableEntities,
   setManualTranslation,
   listTranslations,
   getEntityTranslations,

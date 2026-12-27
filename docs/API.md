@@ -141,7 +141,9 @@ to any public endpoint to localize content fields.
 | `GET /admin/translation-status` | Cloud Translation configuration |
 | `GET /admin/translations` | Translation cache browser |
 | `GET /admin/translations/entity/:entityType/:entityId` | Translations for one entity |
+| `GET /admin/translations/entities/:entityType` | List translatable items (id + label) for pickers |
 | `POST /admin/translations/translate` | Auto-translate any entity |
+| `POST /admin/translations/translate-all` | Auto-translate all items of a type (or all types), no entity ID needed |
 | `PUT /admin/translations/manual` | Save a human translation override |
 | `DELETE /admin/translations/:id` | Remove a cached translation |
 
