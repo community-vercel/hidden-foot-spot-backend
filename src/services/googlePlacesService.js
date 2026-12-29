@@ -6,6 +6,29 @@ const ApiError = require('../utils/ApiError');
 
 const isConfigured = () => Boolean(env.googleMapsApiKey);
 
+const PLACES_NEW_BASE = 'https://places.googleapis.com/v1';
+
+const PLACE_DETAILS_FIELDS = [
+  'id',
+  'displayName',
+  'formattedAddress',
+  'rating',
+  'userRatingCount',
+  'reviews',
+  'location',
+  'websiteUri',
+  'nationalPhoneNumber',
+  'priceLevel',
+  'googleMapsUri',
+].join(',');
+
+const PRICE_LEVELS = {
+  PRICE_LEVEL_INEXPENSIVE: 1,
+  PRICE_LEVEL_MODERATE: 2,
+  PRICE_LEVEL_EXPENSIVE: 3,
+  PRICE_LEVEL_VERY_EXPENSIVE: 4,
+};
+
 const getPlaceDetails = async (placeId) => {
   if (!isConfigured()) {
     throw ApiError.serviceUnavailable(
@@ -14,50 +37,43 @@ const getPlaceDetails = async (placeId) => {
   }
   if (!placeId) throw ApiError.badRequest('A Google place ID is required');
 
-  const params = new URLSearchParams({
-    place_id: placeId,
-    fields:
-      'place_id,name,formatted_address,rating,user_ratings_total,reviews,geometry,website,formatted_phone_number,price_level,url',
-    key: env.googleMapsApiKey,
+  const response = await fetch(`${PLACES_NEW_BASE}/places/${encodeURIComponent(placeId)}`, {
+    headers: {
+      'X-Goog-Api-Key': env.googleMapsApiKey,
+      'X-Goog-FieldMask': PLACE_DETAILS_FIELDS,
+    },
   });
+  const place = await response.json().catch(() => null);
 
-  const response = await fetch(
-    `https://maps.googleapis.com/maps/api/place/details/json?${params.toString()}`,
-  );
-  const payload = await response.json().catch(() => null);
-
-  if (!response.ok || !payload || payload.status !== 'OK') {
-    const message =
-      payload?.error_message || payload?.status || `Places request failed (${response.status})`;
+  if (!response.ok || !place) {
+    const message = place?.error?.message || `Places request failed (${response.status})`;
     throw ApiError.serviceUnavailable(`Google Places error: ${message}`);
   }
 
-  const place = payload.result;
-
   return {
-    place_id: place.place_id,
-    name: place.name,
-    formatted_address: place.formatted_address,
+    place_id: place.id,
+    name: place.displayName?.text ?? null,
+    formatted_address: place.formattedAddress ?? null,
     rating: place.rating ?? null,
-    review_count: place.user_ratings_total ?? 0,
-    website: place.website ?? null,
-    phone: place.formatted_phone_number ?? null,
-    price_level: place.price_level ?? null,
-    google_url: place.url ?? null,
+    review_count: place.userRatingCount ?? 0,
+    website: place.websiteUri ?? null,
+    phone: place.nationalPhoneNumber ?? null,
+    price_level: PRICE_LEVELS[place.priceLevel] ?? null,
+    google_url: place.googleMapsUri ?? null,
     location: {
-      latitude: place.geometry?.location?.lat ?? null,
-      longitude: place.geometry?.location?.lng ?? null,
+      latitude: place.location?.latitude ?? null,
+      longitude: place.location?.longitude ?? null,
     },
     // Google's terms require attribution when reviews are displayed.
     reviews: (place.reviews || []).map((review) => ({
-      author_name: review.author_name,
-      profile_photo_url: review.profile_photo_url,
+      author_name: review.authorAttribution?.displayName,
+      profile_photo_url: review.authorAttribution?.photoUri,
       rating: review.rating,
-      relative_time_description: review.relative_time_description,
-      text: review.text,
-      time: review.time,
-      author_url: review.author_url,
-      language: review.language,
+      relative_time_description: review.relativePublishTimeDescription,
+      text: review.text?.text,
+      time: review.publishTime ? Math.floor(new Date(review.publishTime).getTime() / 1000) : null,
+      author_url: review.authorAttribution?.uri,
+      language: review.text?.languageCode,
     })),
     attribution: 'Powered by Google',
   };
@@ -82,4 +98,4 @@ const getRestaurantGoogleData = async (restaurantId) => {
   return place;
 };
 
-module.exports = { isConfigured, getPlaceDetails, getRestaurantGoogleData };
+module.exports = { isConfigured, PLACES_NEW_BASE, getPlaceDetails, getRestaurantGoogleData };

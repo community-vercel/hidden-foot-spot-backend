@@ -55,6 +55,7 @@ const env = {
   },
   googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || '',
   geminiApiKey: process.env.GOOGLE_GEMINI_API_KEY || '',
+  geminiModel: process.env.GOOGLE_GEMINI_MODEL || 'gemini-2.5-flash',
   youtubeDataApiKey: process.env.YOUTUBE_DATA_API_KEY || '',
   openaiApiKey: process.env.OPENAI_API_KEY || '',
   scout: {

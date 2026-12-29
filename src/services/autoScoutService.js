@@ -9,7 +9,15 @@ const locationModel = require('../models/locationModel');
 const restaurantModel = require('../models/restaurantModel');
 const ApiError = require('../utils/ApiError');
 
-const GOOGLE_PLACES_SEARCH_URL = 'https://maps.googleapis.com/maps/api/place/textsearch/json';
+const GOOGLE_PLACES_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText';
+const PLACES_SEARCH_FIELDS = [
+  'places.id',
+  'places.displayName',
+  'places.formattedAddress',
+  'places.location',
+  'places.rating',
+  'places.userRatingCount',
+].join(',');
 
 const activeJobs = new Map();
 
@@ -17,18 +25,33 @@ const searchPlaces = async (queryText) => {
   if (!env.googleMapsApiKey) {
     throw ApiError.serviceUnavailable('Google Places is not configured. Set GOOGLE_MAPS_API_KEY on the server.');
   }
-  const params = new URLSearchParams({
-    query: queryText,
-    type: 'restaurant',
-    key: env.googleMapsApiKey,
+  const response = await fetch(GOOGLE_PLACES_SEARCH_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': env.googleMapsApiKey,
+      'X-Goog-FieldMask': PLACES_SEARCH_FIELDS,
+    },
+    body: JSON.stringify({ textQuery: `${queryText} restaurant`, includedType: 'restaurant' }),
   });
-  const response = await fetch(`${GOOGLE_PLACES_SEARCH_URL}?${params.toString()}`);
   const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload || (payload.status !== 'OK' && payload.status !== 'ZERO_RESULTS')) {
-    const message = payload?.error_message || payload?.status || `Places request failed (${response.status})`;
+  if (!response.ok || !payload) {
+    const message = payload?.error?.message || `Places request failed (${response.status})`;
     throw ApiError.serviceUnavailable(`Google Places error: ${message}`);
   }
-  return payload.results || [];
+  return (payload.places || []).map((place) => ({
+    place_id: place.id,
+    name: place.displayName?.text,
+    formatted_address: place.formattedAddress,
+    geometry: {
+      location: {
+        lat: place.location?.latitude,
+        lng: place.location?.longitude,
+      },
+    },
+    rating: place.rating ?? null,
+    user_ratings_total: place.userRatingCount ?? 0,
+  }));
 };
 
 const processCandidate = async (place, { countryId, provinceId, cityId, cityName }) => {
@@ -36,7 +59,7 @@ const processCandidate = async (place, { countryId, provinceId, cityId, cityName
   try {
     placeDetails = await googlePlacesService.getPlaceDetails(place.place_id);
   } catch (e) {
-    // Continue with basic info if details fail
+    console.warn(`[scout] Places details failed for ${place.place_id}: ${e.message}`);
   }
 
   const restaurantName = place.name || placeDetails?.name || 'Unknown';
@@ -68,6 +91,7 @@ const processCandidate = async (place, { countryId, provinceId, cityId, cityName
         },
       });
     } catch (e) {
+      console.warn(`[scout] Gemini failed for ${restaurantName}: ${e.message}`);
       aiResult = { missingFields: ['ai_evaluation'], aiEvaluation: 'AI evaluation unavailable' };
     }
   }
@@ -80,7 +104,7 @@ const processCandidate = async (place, { countryId, provinceId, cityId, cityName
         youtubeVideoLink = videos[0].url;
       }
     } catch (e) {
-      // Ignore YouTube errors
+      console.warn(`[scout] YouTube failed for ${restaurantName}: ${e.message}`);
     }
   }
 
@@ -174,6 +198,8 @@ const listJobs = async ({ page = 1, limit = 20 } = {}) => {
 };
 
 const runScoutingJob = async (jobId, { countryId, provinceId, cityId, requestedCount, searchQuery }) => {
+  console.log(`[scout] Job ${jobId} started. Query: "${searchQuery}", requested: ${requestedCount}`);
+  console.log(`[scout] Keys configured: Places=${Boolean(env.googleMapsApiKey)}, Gemini=${geminiService.isConfigured()}, YouTube=${youtubeService.isConfigured()}`);
   await updateJobStatus(jobId, 'processing', { startedAt: new Date() });
   let discovered = 0;
   let processed = 0;
@@ -183,6 +209,7 @@ const runScoutingJob = async (jobId, { countryId, provinceId, cityId, requestedC
   try {
     const places = await searchPlaces(searchQuery);
     discovered = places.length;
+    console.log(`[scout] Job ${jobId}: Places returned ${discovered} results`);
 
     const limit = Math.min(requestedCount, env.scout.maxVenues, places.length);
     const toProcess = places.slice(0, limit);
@@ -205,6 +232,7 @@ const runScoutingJob = async (jobId, { countryId, provinceId, cityId, requestedC
           processed += 1;
         }
       } catch (e) {
+        console.error(`[scout] Job ${jobId}: failed place ${place.place_id} (${place.name || 'unknown'}): ${e.message}`);
         failed += 1;
       }
       await updateJobStatus(jobId, 'processing', {
@@ -223,7 +251,9 @@ const runScoutingJob = async (jobId, { countryId, provinceId, cityId, requestedC
       failedRecords: failed,
       completedAt: new Date(),
     });
+    console.log(`[scout] Job ${jobId} finished: ${finalStatus} (discovered=${discovered}, saved=${processed}, duplicates=${duplicates}, failed=${failed})`);
   } catch (e) {
+    console.error(`[scout] Job ${jobId} failed: ${e.message}`);
     await updateJobStatus(jobId, 'failed', {
       errorMessage: e.message,
       completedAt: new Date(),
