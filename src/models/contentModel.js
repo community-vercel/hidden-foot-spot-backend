@@ -8,20 +8,65 @@ const { buildUpdate } = require('../utils/queryBuilder');
 // ---------------------------------------------------------------------------
 const listLanguages = async ({ includeInactive = false } = {}) => {
   const { rows } = await query(
-    `SELECT * FROM supported_languages
-     ${includeInactive ? '' : 'WHERE is_active = TRUE'}
-     ORDER BY sort_order ASC, name ASC`,
+    `SELECT sl.*,
+            COALESCE((
+              SELECT array_agg(lc.country_code ORDER BY lc.country_code)
+              FROM language_countries lc
+              WHERE lc.language_code = sl.code
+            ), '{}') AS countries
+     FROM supported_languages sl
+     ${includeInactive ? '' : 'WHERE sl.is_active = TRUE'}
+     ORDER BY sl.sort_order ASC, sl.name ASC`,
   );
   return rows;
 };
 
 const findLanguage = async (code) => {
   const { rows } = await query(
-    'SELECT * FROM supported_languages WHERE code = $1',
+    `SELECT sl.*,
+            COALESCE((
+              SELECT array_agg(lc.country_code ORDER BY lc.country_code)
+              FROM language_countries lc
+              WHERE lc.language_code = sl.code
+            ), '{}') AS countries
+     FROM supported_languages sl WHERE sl.code = $1`,
     [code],
   );
   return rows[0] || null;
 };
+
+// Active language mapped to a 2-letter country code (ISO 3166-1 alpha-2).
+const findActiveLanguageByCountry = async (countryCode) => {
+  const { rows } = await query(
+    `SELECT sl.code
+     FROM language_countries lc
+     JOIN supported_languages sl ON sl.code = lc.language_code
+     WHERE lc.country_code = UPPER($1) AND sl.is_active = TRUE`,
+    [countryCode],
+  );
+  return rows[0]?.code || null;
+};
+
+// Replace the country list for one language. A country can map to one language
+// only, so moving a country code to this language takes it from the old one.
+const setLanguageCountries = async (code, countries) =>
+  withTransaction(async (client) => {
+    await client.query('DELETE FROM language_countries WHERE language_code = $1', [code]);
+    for (const country of countries) {
+      await client.query(
+        `INSERT INTO language_countries (country_code, language_code)
+         VALUES (UPPER($1), $2)
+         ON CONFLICT (country_code) DO UPDATE SET language_code = EXCLUDED.language_code`,
+        [country, code],
+      );
+    }
+    const { rows } = await client.query(
+      `SELECT array_agg(country_code ORDER BY country_code) AS countries
+       FROM language_countries WHERE language_code = $1`,
+      [code],
+    );
+    return rows[0]?.countries || [];
+  });
 
 const createLanguage = async ({ code, name, nativeName, isActive = true, sortOrder = 0 }) => {
   const { rows } = await query(
@@ -331,6 +376,8 @@ const listAuditLogs = async ({ limit, offset }) => {
 module.exports = {
   listLanguages,
   findLanguage,
+  findActiveLanguageByCountry,
+  setLanguageCountries,
   createLanguage,
   updateLanguage,
   setDefaultLanguage,

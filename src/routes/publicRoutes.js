@@ -29,6 +29,7 @@ router.get('/content/home', restaurantController.home);
 router.get('/x-factors', restaurantController.listXFactors);
 router.get('/cuisines', optionalAuth, cuisineController.list);
 router.get('/languages', translationController.getLanguages);
+router.get('/languages/detect', translationController.detectLanguage);
 router.get('/translations/ui/:locale', translationController.getUiMessages);
 router.get('/translations/status', translationController.getTranslationStatus);
 

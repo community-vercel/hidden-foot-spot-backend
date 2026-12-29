@@ -336,6 +336,28 @@ const updateLanguage = asyncHandler(async (req, res) => {
   return success(res, language, 'Language updated successfully');
 });
 
+const setLanguageCountries = asyncHandler(async (req, res) => {
+  const language = await contentModel.findLanguage(req.params.code.toLowerCase());
+  if (!language) throw ApiError.notFound('Language not found');
+
+  const countries = Array.isArray(req.body.countries)
+    ? [...new Set(req.body.countries.map((code) => String(code).trim().toUpperCase()))].filter(
+        (code) => /^[A-Z]{2}$/.test(code),
+      )
+    : [];
+
+  const saved = await contentModel.setLanguageCountries(language.code, countries);
+
+  await contentModel.logAdminAction({
+    actorId: req.user.id,
+    action: 'language.countries.updated',
+    entityType: 'language',
+    entityId: null,
+    metadata: { code: language.code, countries: saved },
+  });
+  return success(res, { ...language, countries: saved }, 'Country mapping updated');
+});
+
 const setDefaultLanguage = asyncHandler(async (req, res) => {
   const language = await contentModel.findLanguage(req.params.code.toLowerCase());
   if (!language) throw ApiError.notFound('Language not found');
@@ -415,6 +437,7 @@ module.exports = {
   listLanguages,
   createLanguage,
   updateLanguage,
+  setLanguageCountries,
   setDefaultLanguage,
   deleteLanguage,
   listReports,

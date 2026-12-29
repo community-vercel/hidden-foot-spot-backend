@@ -67,6 +67,17 @@ const updateLanguage = [
   body('sortOrder').optional().isInt({ min: 0 }).toInt(),
 ];
 
+const setLanguageCountries = [
+  body('countries')
+    .isArray({ max: 300 })
+    .withMessage('countries must be an array of 2-letter country codes'),
+  body('countries.*')
+    .isString()
+    .trim()
+    .matches(/^[A-Za-z]{2}$/)
+    .withMessage('Each country must be a 2-letter ISO code such as PT'),
+];
+
 const updateReport = [
   body('status').isIn(['open', 'resolved', 'dismissed']).withMessage('Invalid report status'),
   body('adminNote').optional({ nullable: true }).isLength({ max: 2000 }),
@@ -103,6 +114,7 @@ module.exports = {
   updateContent,
   createLanguage,
   updateLanguage,
+  setLanguageCountries,
   updateReport,
   eventStatus,
   listPhotos,

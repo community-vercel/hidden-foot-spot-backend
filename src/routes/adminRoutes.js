@@ -185,6 +185,13 @@ router.delete('/content/:id', uuidParam('id'), validate, adminController.deleteC
 // ---------------------------------------------------------------------------
 router.get('/languages', adminController.listLanguages);
 router.post('/languages', adminValidation.createLanguage, validate, adminController.createLanguage);
+router.put(
+  '/languages/:code/countries',
+  param('code').isLength({ min: 2, max: 10 }),
+  adminValidation.setLanguageCountries,
+  validate,
+  adminController.setLanguageCountries,
+);
 router.patch(
   '/languages/:code/default',
   param('code').isLength({ min: 2, max: 10 }),

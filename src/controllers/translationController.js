@@ -9,6 +9,7 @@ const menuModel = require('../models/menuModel');
 const eventModel = require('../models/eventModel');
 const restaurantService = require('../services/restaurantService');
 const translationService = require('../services/translationService');
+const locationLanguageService = require('../services/locationLanguageService');
 const asyncHandler = require('../utils/asyncHandler');
 const { success, created } = require('../utils/response');
 const { getPagination, buildPagination } = require('../utils/pagination');
@@ -34,6 +35,28 @@ const readLocaleFile = (locale) => {
 const getLanguages = asyncHandler(async (req, res) => {
   const languages = await contentModel.listLanguages();
   return success(res, languages);
+});
+
+const detectLanguage = asyncHandler(async (req, res) => {
+  const lat = Number.parseFloat(req.query.lat);
+  const lng = Number.parseFloat(req.query.lng);
+  const country = String(req.query.country || '').trim().toUpperCase();
+  const validCoords =
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180;
+  const validCountry = /^[A-Z]{2}$/.test(country);
+  if (!validCoords && !validCountry) {
+    throw ApiError.badRequest('Provide lat and lng, or a 2-letter country code');
+  }
+  const result = await locationLanguageService.detect({
+    lat: validCoords ? lat : undefined,
+    lng: validCoords ? lng : undefined,
+    country: validCountry ? country : undefined,
+  });
+  res.set('Cache-Control', 'no-store');
+  return success(res, result);
 });
 
 const getUiMessages = asyncHandler(async (req, res) => {
@@ -206,6 +229,7 @@ const getTranslationStatus = asyncHandler(async (req, res) => {
 
 module.exports = {
   getLanguages,
+  detectLanguage,
   getUiMessages,
   translateOwnedEntity,
   getOwnedTranslations,
