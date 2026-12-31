@@ -15,14 +15,50 @@ const create = async ({
   phone = null,
   role = 'customer',
   preferredLanguage = 'en',
+  googleId = null,
+  avatarUrl = null,
+  emailVerified = false,
 }) => {
   const { rows } = await query(
-    `INSERT INTO users (email, password_hash, full_name, phone, role, preferred_language)
-     VALUES (LOWER($1), $2, $3, $4, $5, $6)
+    `INSERT INTO users
+       (email, password_hash, full_name, phone, role, preferred_language,
+        google_id, avatar_url, email_verified_at)
+     VALUES (LOWER($1), $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING ${PUBLIC_FIELDS}`,
-    [email, passwordHash, fullName, phone, role, preferredLanguage],
+    [
+      email,
+      passwordHash,
+      fullName,
+      phone,
+      role,
+      preferredLanguage,
+      googleId,
+      avatarUrl,
+      emailVerified ? new Date() : null,
+    ],
   );
   return rows[0];
+};
+
+const findByGoogleId = async (googleId) => {
+  const { rows } = await query(
+    `SELECT ${PUBLIC_FIELDS} FROM users WHERE google_id = $1 LIMIT 1`,
+    [googleId],
+  );
+  return rows[0] || null;
+};
+
+const linkGoogleAccount = async (id, { googleId, avatarUrl = null }) => {
+  const { rows } = await query(
+    `UPDATE users
+     SET google_id = COALESCE(google_id, $2),
+         avatar_url = COALESCE(avatar_url, $3),
+         email_verified_at = COALESCE(email_verified_at, NOW())
+     WHERE id = $1
+     RETURNING ${PUBLIC_FIELDS}`,
+    [id, googleId, avatarUrl],
+  );
+  return rows[0] || null;
 };
 
 const findByEmail = async (email, { includePassword = false } = {}) => {
@@ -164,6 +200,8 @@ module.exports = {
   PUBLIC_FIELDS,
   create,
   findByEmail,
+  findByGoogleId,
+  linkGoogleAccount,
   findById,
   findByIdWithPassword,
   updateProfile,

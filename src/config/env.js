@@ -53,6 +53,14 @@ const env = {
       .map((locale) => locale.trim())
       .filter(Boolean),
   },
+  googleSignIn: {
+    // OAuth client IDs for Google sign-in. All keys live here so the web
+    // and mobile apps only ask the backend for their public client IDs.
+    webClientId: process.env.GOOGLE_CLIENT_ID_WEB || '',
+    androidClientId: process.env.GOOGLE_CLIENT_ID_ANDROID || '',
+    iosClientId: process.env.GOOGLE_CLIENT_ID_IOS || '',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  },
   googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || '',
   geminiApiKey: process.env.GOOGLE_GEMINI_API_KEY || '',
   geminiModel: process.env.GOOGLE_GEMINI_MODEL || 'gemini-2.5-flash',

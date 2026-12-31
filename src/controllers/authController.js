@@ -54,6 +54,27 @@ const login = asyncHandler(async (req, res) => {
   return success(res, result, 'Signed in successfully');
 });
 
+const googleConfig = asyncHandler(async (req, res) => {
+  const { webClientId, androidClientId, iosClientId } = require('../config/env').googleSignIn;
+  return success(res, {
+    enabled: Boolean(webClientId || androidClientId || iosClientId),
+    webClientId,
+    androidClientId,
+    iosClientId,
+  });
+});
+
+const googleLogin = asyncHandler(async (req, res) => {
+  const result = await authService.googleLogin(req.body, {
+    userAgent: req.headers['user-agent'] || null,
+    ipAddress: req.ip,
+  });
+  const message = result.requiresPhone
+    ? 'Add your phone number to finish signup.'
+    : 'Signed in with Google';
+  return success(res, result, message);
+});
+
 const refresh = asyncHandler(async (req, res) => {
   const result = await authService.refresh(req.body.refreshToken, {
     userAgent: req.headers['user-agent'] || null,
@@ -118,6 +139,8 @@ module.exports = {
   forgotPassword,
   resetPassword,
   login,
+  googleConfig,
+  googleLogin,
   refresh,
   logout,
   me,

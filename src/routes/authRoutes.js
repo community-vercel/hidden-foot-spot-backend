@@ -11,6 +11,14 @@ const router = express.Router();
 
 router.post('/register', authLimiter, authValidation.register, validate, authController.register);
 router.post('/login', authLimiter, authValidation.login, validate, authController.login);
+router.get('/google/config', authLimiter, authController.googleConfig);
+router.post(
+  '/google',
+  authLimiter,
+  authValidation.googleLogin,
+  validate,
+  authController.googleLogin,
+);
 router.post(
   '/verify-email',
   authLimiter,

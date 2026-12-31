@@ -22,6 +22,15 @@ const login = [
   body('password').isString().notEmpty().withMessage('Password is required'),
 ];
 
+const googleLogin = [
+  body('idToken').isString().notEmpty().withMessage('idToken is required'),
+  body('role')
+    .optional()
+    .isIn(['customer', 'owner'])
+    .withMessage('Role must be customer or owner'),
+  body('preferredLanguage').optional().isLength({ min: 2, max: 10 }),
+];
+
 const refresh = [
   body('refreshToken').isString().notEmpty().withMessage('refreshToken is required'),
 ];
@@ -79,6 +88,7 @@ const cuisinePreferences = [
 module.exports = {
   register,
   login,
+  googleLogin,
   refresh,
   verifyEmail,
   resendVerification,
