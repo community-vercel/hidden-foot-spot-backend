@@ -519,5 +519,12 @@
   "mobileApp.iosLabel": "Tải ứng dụng trên App Store",
   "mobileApp.androidSmall": "Tải APK",
   "mobileApp.androidStore": "Bản APK",
-  "mobileApp.androidLabel": "Tải bản APK"
+  "mobileApp.androidLabel": "Tải bản APK",
+  "auth.continueWithGoogle": "Tiếp tục với Google",
+  "auth.googleSignupTitle": "Bước cuối cùng",
+  "auth.googleSignupSubtitle": "Tên và email Google của bạn đã được thêm. Nhập số điện thoại và chọn vai trò để hoàn tất đăng ký.",
+  "auth.googlePhoneRequired": "Nhập số điện thoại để hoàn tất đăng ký.",
+  "auth.googleComplete": "Hoàn tất đăng ký",
+  "auth.roleCustomerShort": "Người yêu ẩm thực",
+  "auth.roleOwnerShort": "Chủ nhà hàng"
 }

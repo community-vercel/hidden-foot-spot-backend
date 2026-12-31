@@ -519,5 +519,12 @@
   "mobileApp.iosLabel": "ดาวน์โหลดแอปบน App Store",
   "mobileApp.androidSmall": "รับ APK",
   "mobileApp.androidStore": "เผยแพร่ APK",
-  "mobileApp.androidLabel": "ดาวน์โหลด APK"
+  "mobileApp.androidLabel": "ดาวน์โหลด APK",
+  "auth.continueWithGoogle": "ดำเนินการต่อด้วย Google",
+  "auth.googleSignupTitle": "ขั้นตอนสุดท้าย",
+  "auth.googleSignupSubtitle": "เพิ่มชื่อและอีเมล Google ของคุณแล้ว กรุณากรอกหมายเลขโทรศัพท์และเลือกบทบาทของคุณเพื่อลงทะเบียนให้เสร็จสิ้น",
+  "auth.googlePhoneRequired": "กรุณากรอกหมายเลขโทรศัพท์เพื่อลงทะเบียนให้เสร็จสิ้น",
+  "auth.googleComplete": "ลงทะเบียนให้เสร็จสิ้น",
+  "auth.roleCustomerShort": "นักชิมอาหาร",
+  "auth.roleOwnerShort": "เจ้าของร้านอาหาร"
 }

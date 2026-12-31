@@ -519,5 +519,12 @@
   "mobileApp.iosLabel": "Descarga la app en App Store",
   "mobileApp.androidSmall": "Obtener APK",
   "mobileApp.androidStore": "Versión APK",
-  "mobileApp.androidLabel": "Descargar versión APK"
+  "mobileApp.androidLabel": "Descargar versión APK",
+  "auth.continueWithGoogle": "Continuar con Google",
+  "auth.googleSignupTitle": "Un último paso",
+  "auth.googleSignupSubtitle": "Tu nombre y correo de Google se agregaron. Ingresa tu número de teléfono y elige tu rol para terminar el registro.",
+  "auth.googlePhoneRequired": "Ingresa tu número de teléfono para terminar el registro.",
+  "auth.googleComplete": "Completar registro",
+  "auth.roleCustomerShort": "Amante de la comida",
+  "auth.roleOwnerShort": "Dueño de restaurante"
 }

@@ -24,8 +24,13 @@ const login = [
 
 const googleLogin = [
   body('idToken').isString().notEmpty().withMessage('idToken is required'),
+  body('preferredLanguage').optional().isLength({ min: 2, max: 10 }),
+];
+
+const googleComplete = [
+  body('idToken').isString().notEmpty().withMessage('idToken is required'),
+  body('phone').isString().trim().isLength({ min: 5, max: 40 }).withMessage('Phone number is required'),
   body('role')
-    .optional()
     .isIn(['customer', 'owner'])
     .withMessage('Role must be customer or owner'),
   body('preferredLanguage').optional().isLength({ min: 2, max: 10 }),
@@ -89,6 +94,7 @@ module.exports = {
   register,
   login,
   googleLogin,
+  googleComplete,
   refresh,
   verifyEmail,
   resendVerification,

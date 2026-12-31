@@ -519,5 +519,12 @@
   "mobileApp.iosLabel": "在 App Store 下载应用",
   "mobileApp.androidSmall": "获取 APK",
   "mobileApp.androidStore": "APK 版本",
-  "mobileApp.androidLabel": "下载 APK 版本"
+  "mobileApp.androidLabel": "下载 APK 版本",
+  "auth.continueWithGoogle": "使用 Google 继续",
+  "auth.googleSignupTitle": "最后一步",
+  "auth.googleSignupSubtitle": "已添加您的 Google 名称和邮箱。请输入手机号并选择您的身份以完成注册。",
+  "auth.googlePhoneRequired": "请输入手机号以完成注册。",
+  "auth.googleComplete": "完成注册",
+  "auth.roleCustomerShort": "美食爱好者",
+  "auth.roleOwnerShort": "餐厅老板"
 }

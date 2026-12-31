@@ -519,5 +519,12 @@
   "mobileApp.iosLabel": "Download de app via de App Store",
   "mobileApp.androidSmall": "APK ophalen",
   "mobileApp.androidStore": "APK-versie",
-  "mobileApp.androidLabel": "APK-versie downloaden"
+  "mobileApp.androidLabel": "APK-versie downloaden",
+  "auth.continueWithGoogle": "Doorgaan met Google",
+  "auth.googleSignupTitle": "Nog één stap",
+  "auth.googleSignupSubtitle": "Je Google-naam en e-mailadres zijn toegevoegd. Voer je telefoonnummer in en kies je rol om de registratie te voltooien.",
+  "auth.googlePhoneRequired": "Voer je telefoonnummer in om de registratie te voltooien.",
+  "auth.googleComplete": "Registratie voltooien",
+  "auth.roleCustomerShort": "Foodliefhebber",
+  "auth.roleOwnerShort": "Restauranteigenaar"
 }

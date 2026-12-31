@@ -519,5 +519,12 @@
   "mobileApp.iosLabel": "ດາວໂຫລດແອັບໃນ App Store",
   "mobileApp.androidSmall": "ຮັບ APK",
   "mobileApp.androidStore": "APK Release",
-  "mobileApp.androidLabel": "ດາວໂຫລດ APK"
+  "mobileApp.androidLabel": "ດາວໂຫລດ APK",
+  "auth.continueWithGoogle": "ສືບຕໍ່ດ້ວຍ Google",
+  "auth.googleSignupTitle": "ຂັ້ນຕອນສຸດທ້າຍ",
+  "auth.googleSignupSubtitle": "ຊື່ ແລະ ອີເມວ Google ຂອງທ່ານຖືກເພີ່ມແລ້ວ. ປ້ອນເບີໂທ ແລະ ເລືອກບົດບາດຂອງທ່ານ ເພື່ອສຳເລັດການລົງທະບຽນ.",
+  "auth.googlePhoneRequired": "ປ້ອນເບີໂທຂອງທ່ານ ເພື່ອສຳເລັດການລົງທະບຽນ.",
+  "auth.googleComplete": "ສຳເລັດການລົງທະບຽນ",
+  "auth.roleCustomerShort": "ນັກກິນອາຫານ",
+  "auth.roleOwnerShort": "ເຈົ້າຂອງຮ້ານອາຫານ"
 }

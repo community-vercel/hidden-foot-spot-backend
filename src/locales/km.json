@@ -519,5 +519,12 @@
   "mobileApp.iosLabel": "ទាញយកកម្មវិធីនៅ App Store",
   "mobileApp.androidSmall": "ទាញយក APK",
   "mobileApp.androidStore": "APK ចេញផ្សាយ",
-  "mobileApp.androidLabel": "ទាញយក APK"
+  "mobileApp.androidLabel": "ទាញយក APK",
+  "auth.continueWithGoogle": "បន្តជាមួយ Google",
+  "auth.googleSignupTitle": "ជំហានចុងក្រោយ",
+  "auth.googleSignupSubtitle": "ឈ្មោះ និងអ៊ីមែល Google របស់អ្នកត្រូវបានបន្ថែម។ បញ្ចូលលេខទូរស័ព្ទ និងជ្រើសរើសតួនាទីរបស់អ្នក ដើម្បីបញ្ចប់ការចុះឈ្មោះ។",
+  "auth.googlePhoneRequired": "បញ្ចូលលេខទូរស័ព្ទរបស់អ្នក ដើម្បីបញ្ចប់ការចុះឈ្មោះ។",
+  "auth.googleComplete": "បញ្ចប់ការចុះឈ្មោះ",
+  "auth.roleCustomerShort": "អ្នកស្រលាញ់អាហារ",
+  "auth.roleOwnerShort": "ម្ចាស់ភោជនីយដ្ឋាន"
 }

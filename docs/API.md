@@ -29,7 +29,8 @@ to any public endpoint to localize content fields.
 | `POST /auth/register` | pub | Register (`role`: `customer` default, or `owner`; `preferredLanguage`) |
 | `POST /auth/login` | pub | Sign in → access + refresh tokens |
 | `GET /auth/google/config` | pub | Public Google client IDs for web and mobile |
-| `POST /auth/google` | pub | Sign in with Google ID token (`{ idToken }`) → tokens; new accounts get `requiresPhone: true` until a phone is saved with `PATCH /auth/me` |
+| `POST /auth/google` | pub | Sign in with Google ID token (`{ idToken }`) → tokens for existing accounts; unknown accounts get `requiresSignup: true` with Google `profile` |
+| `POST /auth/google/complete` | pub | Finish Google signup (`{ idToken, phone, role }`, role `customer` or `owner`) → creates the account and returns tokens |
 | `POST /auth/refresh` | pub | Rotate tokens with a refresh token |
 | `POST /auth/logout` | any | Revoke current refresh token |
 | `GET /auth/me` | auth | Current user (+ preferences) |

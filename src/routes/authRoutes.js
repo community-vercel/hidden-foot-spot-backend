@@ -20,6 +20,13 @@ router.post(
   authController.googleLogin,
 );
 router.post(
+  '/google/complete',
+  authLimiter,
+  authValidation.googleComplete,
+  validate,
+  authController.googleComplete,
+);
+router.post(
   '/verify-email',
   authLimiter,
   authValidation.verifyEmail,

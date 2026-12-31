@@ -69,10 +69,18 @@ const googleLogin = asyncHandler(async (req, res) => {
     userAgent: req.headers['user-agent'] || null,
     ipAddress: req.ip,
   });
-  const message = result.requiresPhone
-    ? 'Add your phone number to finish signup.'
+  const message = result.requiresSignup
+    ? 'Choose your phone number and role to finish signup.'
     : 'Signed in with Google';
   return success(res, result, message);
+});
+
+const googleComplete = asyncHandler(async (req, res) => {
+  const result = await authService.googleComplete(req.body, {
+    userAgent: req.headers['user-agent'] || null,
+    ipAddress: req.ip,
+  });
+  return success(res, result, 'Account created. You are now signed in.');
 });
 
 const refresh = asyncHandler(async (req, res) => {
@@ -141,6 +149,7 @@ module.exports = {
   login,
   googleConfig,
   googleLogin,
+  googleComplete,
   refresh,
   logout,
   me,

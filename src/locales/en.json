@@ -640,5 +640,10 @@
   "mobileApp.iosLabel": "Download the app on the App Store",
   "mobileApp.androidSmall": "Get APK",
   "mobileApp.androidStore": "APK Release",
-  "mobileApp.androidLabel": "Download APK release"
+  "mobileApp.androidLabel": "Download APK release",
+  "auth.continueWithGoogle": "Continue with Google",
+  "auth.googleSignupTitle": "One last step",
+  "auth.googleSignupSubtitle": "Your Google name and email were added. Enter your phone number and choose your role to finish signup.",
+  "auth.googlePhoneRequired": "Enter your phone number to finish signup.",
+  "auth.googleComplete": "Complete signup"
 }

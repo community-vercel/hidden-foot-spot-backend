@@ -254,16 +254,8 @@ const googleAudiences = () =>
     env.googleSignIn.iosClientId,
   ].filter(Boolean);
 
-/**
- * Sign in (or sign up) with a Google ID token sent by the web or mobile app.
- * The Google OAuth client IDs are read from the backend environment only.
- *
- * New Google accounts get their name, email and avatar from Google and have no
- * phone yet. The response then sets `requiresPhone: true` so the client asks
- * for a phone number. After the phone is saved, later Google logins sign in
- * directly.
- */
-const googleLogin = async (payload, context = {}) => {
+/** Verify a Google ID token and return its verified profile. */
+const verifyGoogleIdToken = async (idToken) => {
   const audiences = googleAudiences();
   if (audiences.length === 0) {
     throw ApiError.serviceUnavailable('Google sign-in is not configured');
@@ -272,7 +264,7 @@ const googleLogin = async (payload, context = {}) => {
   let profile;
   try {
     const ticket = await new OAuth2Client().verifyIdToken({
-      idToken: payload.idToken,
+      idToken,
       audience: audiences,
     });
     profile = ticket.getPayload();
@@ -287,43 +279,56 @@ const googleLogin = async (payload, context = {}) => {
     throw ApiError.badRequest('This Google email is not verified');
   }
 
-  const googleId = profile.sub;
   const email = profile.email.toLowerCase();
-  let isNewUser = false;
-  let matchedByGoogle = false;
+  const fullName = String(profile.name || email.split('@')[0])
+    .trim()
+    .slice(0, 150);
+  return {
+    googleId: profile.sub,
+    email,
+    fullName,
+    avatarUrl: profile.picture || null,
+  };
+};
 
-  let user = await userModel.findByGoogleId(googleId);
-  if (user) {
-    matchedByGoogle = true;
-  } else {
-    const existing = await userModel.findByEmail(email);
-    if (existing) {
-      if (existing.status !== 'active') {
-        throw ApiError.forbidden('This account has been suspended. Please contact support');
-      }
-      user = await userModel.linkGoogleAccount(existing.id, {
-        googleId,
-        avatarUrl: profile.picture || null,
-      });
-    } else {
-      const fullName = String(profile.name || email.split('@')[0])
-        .trim()
-        .slice(0, 150);
-      // Google accounts have no password; store a random one so the column
-      // stays valid while password login stays impossible for this account.
-      const passwordHash = await bcrypt.hash(crypto.randomUUID(), env.bcryptSaltRounds);
-      user = await userModel.create({
-        email,
-        passwordHash,
-        fullName,
-        role: payload.role === 'owner' ? 'owner' : 'customer',
-        preferredLanguage: payload.preferredLanguage || env.defaultLanguage,
-        googleId,
-        avatarUrl: profile.picture || null,
-        emailVerified: true,
-      });
-      isNewUser = true;
-    }
+/** Find an existing account for a Google profile, or link the Google ID to it. */
+const findOrLinkGoogleUser = async (profile) => {
+  let user = await userModel.findByGoogleId(profile.googleId);
+  if (user) return user;
+
+  const existing = await userModel.findByEmail(profile.email);
+  if (!existing) return null;
+  if (existing.status !== 'active') {
+    throw ApiError.forbidden('This account has been suspended. Please contact support');
+  }
+  return userModel.linkGoogleAccount(existing.id, {
+    googleId: profile.googleId,
+    avatarUrl: profile.avatarUrl,
+  });
+};
+
+/**
+ * Sign in with a Google ID token sent by the web or mobile app.
+ * The Google OAuth client IDs are read from the backend environment only.
+ *
+ * Existing accounts sign in directly. Unknown Google accounts are not created
+ * here: the response sets `requiresSignup: true` with the Google name and
+ * email, and the client finishes signup with `/auth/google/complete` (phone
+ * number and role).
+ */
+const googleLogin = async (payload, context = {}) => {
+  const profile = await verifyGoogleIdToken(payload.idToken);
+  const user = await findOrLinkGoogleUser(profile);
+
+  if (!user) {
+    return {
+      requiresSignup: true,
+      profile: {
+        fullName: profile.fullName,
+        email: profile.email,
+        avatarUrl: profile.avatarUrl,
+      },
+    };
   }
 
   if (user.status !== 'active') {
@@ -332,8 +337,51 @@ const googleLogin = async (payload, context = {}) => {
 
   await userModel.updateLastLogin(user.id);
   const tokens = await issueTokens(user, context);
-  const requiresPhone = !user.phone && (isNewUser || matchedByGoogle);
-  return { user: sanitizeUser(user), tokens, requiresPhone, isNewUser };
+  return { user: sanitizeUser(user), tokens, isNewUser: false };
+};
+
+/**
+ * Finish Google signup: create the account with a phone number and role chosen
+ * by the user. The ID token is verified again, so the account cannot be
+ * created with a different email than the Google account.
+ */
+const googleComplete = async (payload, context = {}) => {
+  const profile = await verifyGoogleIdToken(payload.idToken);
+  const phone = String(payload.phone || '').trim();
+  if (phone.length < 5) {
+    throw ApiError.badRequest('Enter your phone number to finish signup');
+  }
+
+  // If the account was created in the meantime (for example on another
+  // device), sign in to it instead of creating a duplicate.
+  let user = await findOrLinkGoogleUser(profile);
+  let isNewUser = false;
+
+  if (!user) {
+    // Google accounts have no password; store a random one so the column
+    // stays valid while password login stays impossible for this account.
+    const passwordHash = await bcrypt.hash(crypto.randomUUID(), env.bcryptSaltRounds);
+    user = await userModel.create({
+      email: profile.email,
+      passwordHash,
+      fullName: profile.fullName,
+      phone,
+      role: payload.role === 'owner' ? 'owner' : 'customer',
+      preferredLanguage: payload.preferredLanguage || env.defaultLanguage,
+      googleId: profile.googleId,
+      avatarUrl: profile.avatarUrl,
+      emailVerified: true,
+    });
+    isNewUser = true;
+  }
+
+  if (user.status !== 'active') {
+    throw ApiError.forbidden('This account has been suspended. Please contact support');
+  }
+
+  await userModel.updateLastLogin(user.id);
+  const tokens = await issueTokens(user, context);
+  return { user: sanitizeUser(user), tokens, isNewUser };
 };
 
 const resendVerification = async ({ email }) => {
@@ -461,6 +509,7 @@ module.exports = {
   register,
   login,
   googleLogin,
+  googleComplete,
   verifyEmail,
   resendVerification,
   forgotPassword,

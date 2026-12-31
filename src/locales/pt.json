@@ -519,5 +519,12 @@
   "mobileApp.iosLabel": "Baixe o app na App Store",
   "mobileApp.androidSmall": "Baixar APK",
   "mobileApp.androidStore": "Versão APK",
-  "mobileApp.androidLabel": "Baixar versão APK"
+  "mobileApp.androidLabel": "Baixar versão APK",
+  "auth.continueWithGoogle": "Continuar com Google",
+  "auth.googleSignupTitle": "Um último passo",
+  "auth.googleSignupSubtitle": "Seu nome e e-mail do Google foram adicionados. Digite seu telefone e escolha seu papel para concluir o cadastro.",
+  "auth.googlePhoneRequired": "Digite seu telefone para concluir o cadastro.",
+  "auth.googleComplete": "Concluir cadastro",
+  "auth.roleCustomerShort": "Amante de comida",
+  "auth.roleOwnerShort": "Dono de restaurante"
 }
