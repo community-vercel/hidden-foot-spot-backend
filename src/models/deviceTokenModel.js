@@ -44,6 +44,24 @@ const listTokensByRole = async (role) => {
   return rows.map((row) => row.token);
 };
 
+// Tokens for one role, or all tokens when role is null (broadcast to all).
+const listTokens = async (role = null) => {
+  const values = [];
+  let where = '';
+  if (role) {
+    values.push(role);
+    where = 'WHERE u.role = $1';
+  }
+  const { rows } = await query(
+    `SELECT dt.token
+     FROM device_tokens dt
+     JOIN users u ON u.id = dt.user_id
+     ${where}`,
+    values,
+  );
+  return rows.map((row) => row.token);
+};
+
 const listForUsers = async (userIds) => {
   if (!userIds || userIds.length === 0) return [];
   const { rows } = await query(
@@ -53,4 +71,4 @@ const listForUsers = async (userIds) => {
   return rows;
 };
 
-module.exports = { upsert, remove, removeMany, listForUser, listForUsers, listTokensByRole };
+module.exports = { upsert, remove, removeMany, listForUser, listForUsers, listTokens, listTokensByRole };

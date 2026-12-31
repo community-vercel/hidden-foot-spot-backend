@@ -8,6 +8,7 @@ const eventController = require('../controllers/eventController');
 const autoScoutController = require('../controllers/autoScoutController');
 const reservationController = require('../controllers/reservationController');
 const translationController = require('../controllers/translationController');
+const broadcastController = require('../controllers/broadcastController');
 const adminValidation = require('../validations/adminValidation');
 const restaurantValidation = require('../validations/restaurantValidation');
 const eventValidation = require('../validations/eventValidation');
@@ -179,6 +180,21 @@ router.patch(
   adminController.updateContent,
 );
 router.delete('/content/:id', uuidParam('id'), validate, adminController.deleteContent);
+
+// ---------------------------------------------------------------------------
+// Broadcast campaigns (push notification to app users)
+// ---------------------------------------------------------------------------
+router.get('/broadcasts', paginationRules, validate, broadcastController.list);
+router.post('/broadcasts', adminValidation.createBroadcast, validate, broadcastController.create);
+router.patch(
+  '/broadcasts/:id',
+  uuidParam('id'),
+  adminValidation.updateBroadcast,
+  validate,
+  broadcastController.update,
+);
+router.delete('/broadcasts/:id', uuidParam('id'), validate, broadcastController.remove);
+router.post('/broadcasts/:id/send', uuidParam('id'), validate, broadcastController.send);
 
 // ---------------------------------------------------------------------------
 // Languages

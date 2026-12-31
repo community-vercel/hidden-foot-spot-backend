@@ -104,7 +104,23 @@ const moderatePhoto = [
   body('note').optional({ nullable: true }).isLength({ max: 1000 }),
 ];
 
+const createBroadcast = [
+  body('title').trim().isLength({ min: 2, max: 150 }).withMessage('Title is required'),
+  body('body').trim().isLength({ min: 2, max: 1000 }).withMessage('Message is required'),
+  body('imageUrl').optional({ values: 'falsy' }).isString().isLength({ max: 500 }),
+  body('audience').optional().isIn(['all', 'customer', 'owner']).withMessage('Invalid audience'),
+];
+
+const updateBroadcast = [
+  body('title').optional().trim().isLength({ min: 2, max: 150 }),
+  body('body').optional().trim().isLength({ min: 2, max: 1000 }),
+  body('imageUrl').optional({ nullable: true }).isString().isLength({ max: 500 }),
+  body('audience').optional().isIn(['all', 'customer', 'owner']).withMessage('Invalid audience'),
+];
+
 module.exports = {
+  createBroadcast,
+  updateBroadcast,
   listUsers,
   updateUserStatus,
   updateUserRole,

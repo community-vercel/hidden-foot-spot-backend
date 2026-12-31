@@ -85,11 +85,13 @@ const init = () => {
 const isConfigured = () => init();
 
 const sendTokens = async (tokens, payload) => {
-  if (!isConfigured()) return;
+  if (!isConfigured()) {
+    return { configured: false, total: 0, sent: 0, failed: 0 };
+  }
   if (!tokens || tokens.length === 0) {
     // eslint-disable-next-line no-console
     console.warn("Push skipped: no device tokens found");
-    return;
+    return { configured: true, total: 0, sent: 0, failed: 0 };
   }
 
   const message = {
@@ -97,6 +99,7 @@ const sendTokens = async (tokens, payload) => {
     notification: {
       title: payload.title,
       body: payload.body,
+      ...(payload.imageUrl ? { imageUrl: payload.imageUrl } : {}),
     },
     data: payload.data || {},
     // High priority and the app's own high-importance channel make the
@@ -140,9 +143,16 @@ const sendTokens = async (tokens, payload) => {
         console.warn("Push token cleanup failed:", error.message);
       }
     }
+    return {
+      configured: true,
+      total: tokens.length,
+      sent: response.successCount || 0,
+      failed: response.failureCount || 0,
+    };
   } catch (error) {
     // eslint-disable-next-line no-console
     console.warn("Push send failed:", error.message);
+    return { configured: true, total: tokens.length, sent: 0, failed: tokens.length };
   }
 };
 
@@ -154,15 +164,16 @@ const sendToUser = async (userId, payload) => {
     } catch (error) {
       // eslint-disable-next-line no-console
       console.warn("Push token lookup failed:", error.message);
-      return;
+      return { configured: isConfigured(), total: 0, sent: 0, failed: 0 };
     }
-    await sendTokens(
+    return sendTokens(
       rows.map((row) => row.token),
       payload,
     );
   } catch (error) {
     // eslint-disable-next-line no-console
     console.warn("Push send failed:", error.message);
+    return { configured: isConfigured(), total: 0, sent: 0, failed: 0 };
   }
 };
 
@@ -201,4 +212,25 @@ const sendToUsers = async (userIds, payload) => {
   }
 };
 
-module.exports = { isConfigured, sendToUser, sendToUsers, sendToRole };
+// Sends to every registered device for one role, or to all users when role is
+// null. Used by admin broadcast campaigns. Returns the send result so the
+// caller can show how many devices received the message.
+const sendToAudience = async (role, payload) => {
+  try {
+    let tokens = [];
+    try {
+      tokens = await deviceTokenModel.listTokens(role || null);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn("Push token lookup failed:", error.message);
+      return { configured: isConfigured(), total: 0, sent: 0, failed: 0 };
+    }
+    return sendTokens(tokens, payload);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.warn("Push send failed:", error.message);
+    return { configured: isConfigured(), total: 0, sent: 0, failed: 0 };
+  }
+};
+
+module.exports = { isConfigured, sendToUser, sendToUsers, sendToRole, sendToAudience };
